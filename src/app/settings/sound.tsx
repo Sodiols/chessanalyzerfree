@@ -16,7 +16,7 @@ const GROUP: Record<Category, { name: string; hint: string; sample: SoundId }> =
 };
 const NAME: Record<SoundId, string> = {
   move: "Move", capture: "Capture", castle: "Castling", check: "Check", mate: "Checkmate", enPassant: "En passant", promote: "Promotion", illegal: "Illegal move", lift: "Lifting a piece", putBack: "Putting it back",
-  book: "Book", brilliant: "Brilliant", great: "Great", best: "Best", excellent: "Excellent", good: "Good", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder", missed: "Missed opportunity",
+  book: "Book", brilliant: "Brilliant", great: "Great", best: "Best", excellent: "Excellent", good: "Good (silent in games)", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder", missed: "Missed opportunity",
   start: "Game start", victory: "Victory", defeat: "Defeat", draw: "Draw", stalemate: "Stalemate", resignation: "Resignation", timeout: "Timeout", complete: "Game completed",
   correct: "Right move", incorrect: "Wrong move", solved: "Exercise solved", session: "Session finished", hint: "Hint", retry: "Mistake corrected",
 };

@@ -17,7 +17,7 @@ test("each move is heard once: the piece, then its quality @core", async ({ page
   await loaded(page);
   expect(await heard(page)).toEqual([]);
   expect(await page.evaluate(() => (window as unknown as { contexts: number }).contexts), "no audio before the first click").toBe(0);
-  const expected = [["move", "book"], ["move"], ["move", "good"], ["move", "excellent"], ["move", "best"], ["move", "great"], ["capture", "brilliant"], ["capture", "inaccuracy"], ["capture", "mistake"], ["move", "blunder"], ["castle", "best"]];
+  const expected = [["move", "book"], ["move"], ["move"], ["move", "excellent"], ["move", "best"], ["move", "great"], ["capture", "brilliant"], ["capture", "inaccuracy"], ["capture", "mistake"], ["move", "blunder"], ["castle", "best"]];
   for (const sounds of expected) {
     await next(page).click();
     expect(await take(page)).toEqual(sounds);
@@ -62,8 +62,11 @@ test("quick navigation cancels, a held key is silent, and praise is not repeated
       await new Promise((r) => setTimeout(r, 30));
     }
   });
-  const quick = await take(page);
-  expect(quick.filter((s) => !["move", "capture"].includes(s))).toEqual(["mistake"]);
+  await page.waitForTimeout(900);
+  // Every mark on the way was ended by the next step. Only the last one was allowed to finish.
+  const finished = (await heard(page)).filter((h) => !h.cut).map((h) => h.sound);
+  expect(finished.filter((s) => !["move", "capture"].includes(s))).toEqual(["mistake"]);
+  await take(page, 0);
   await page.keyboard.press("ArrowLeft");
   expect(await take(page)).toEqual(["putBack"]);
   await page.keyboard.press("ArrowRight");

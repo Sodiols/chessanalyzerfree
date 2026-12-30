@@ -24,9 +24,9 @@ export function pieceSound(fenBefore: string, uci: string): SoundId | null {
   }
 }
 
-/** One sound for the quality of a move. Forced moves say nothing: the player had no choice to be praised or warned for. */
+/** One sound for the quality of a move. Good and forced moves say nothing: only the piece is heard, and the badge is enough. */
 export function markSound(label?: Label, missed = false): SoundId | null {
-  if (!label || label === "forced") return null;
+  if (!label || label === "good" || label === "forced") return null;
   return missed && (label === "inaccuracy" || label === "mistake") ? "missed" : label;
 }
 

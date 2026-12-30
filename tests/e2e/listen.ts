@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-export type Heard = { sound: string; /** When it is due, in page time. */ at: number; asked: number; /** Time the device adds before anything is audible. */ lag: number; stopped?: boolean };
+export type Heard = { sound: string; /** When it is due, in page time. */ at: number; asked: number; /** Time the device adds before anything is audible. */ lag: number; stopped?: boolean; /** Ended early by the next action, whether or not it had begun. */ cut?: boolean };
 
 /** Writes down everything the page asks Web Audio to play. Install before the first navigation. */
 export const listen = (page: Page) =>
@@ -41,7 +41,8 @@ export const listen = (page: Page) =>
     };
     AudioBufferSourceNode.prototype.stop = function (when) {
       const entry = w.heard[Number(from.get(this))];
-      // Cut off before it had begun.
+      if (entry) entry.cut = true;
+      // Before it had begun.
       if (entry && entry.at > performance.now()) entry.stopped = true;
       return stop.call(this, when);
     };

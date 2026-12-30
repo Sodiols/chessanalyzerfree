@@ -32,7 +32,7 @@ describe("the plan for a move", () => {
     expect(plan({ ...base, label: "brilliant" })).toEqual([{ sound: "move", at: PIECE_MS }, { sound: "brilliant", at: PIECE_MS + FLIGHT_MS * ARRIVE }]);
     for (const label of LABELS) {
       const cues = plan({ ...base, label });
-      expect(cues.length, label).toBe(label === "forced" ? 1 : 2);
+      expect(cues.length, label).toBe(label === "forced" || label === "good" ? 1 : 2);
       expect(cues.every((c) => c.at >= PIECE_MS), label).toBe(true);
     }
   });
@@ -47,6 +47,10 @@ describe("the plan for a move", () => {
     const end = plan({ ...base, label: "brilliant", result: "resignation" });
     expect(end.map((c) => c.sound)).toEqual(["move", "brilliant", "resignation"]);
     expect(end[2].at - end[1].at).toBeGreaterThan(600);
+  });
+  it("leaves an ordinary good move to the piece alone", () => {
+    for (const piece of ["move", "capture", "check", "castle"] as const) expect(plan({ ...base, piece, label: "good" }), piece).toEqual([{ sound: piece, at: PIECE_MS }]);
+    expect(plan({ ...base, piece: null, label: "good", landed: true })).toEqual([]);
   });
   it("replaces a small error with the missed chance, never a blunder", () => {
     expect(markSound("mistake", true)).toBe("missed");
