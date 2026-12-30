@@ -1,9 +1,42 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { errors, expect, test as base, type Page, type Response } from "@playwright/test";
+
+/**
+ * Playwright's Firefox now and then never reports a load event that did happen, and the navigation then times out. Seen in CI and
+ * reproduced locally: the event had fired after 565 ms with nothing left to load. A navigation is accepted only when the
+ * browser itself recorded a finished load for a document created after it began. A page that really hangs still fails.
+ */
+function tolerateMissedLoadEvent(page: Page) {
+  const guard = <A extends unknown[]>(navigate: (...args: A) => Promise<Response | null>) => async (...args: A) => {
+    const startedAt = Date.now();
+    try {
+      return await navigate(...args);
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+      const state = await Promise.race([
+        page.evaluate((since) => {
+          const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+          return { url: location.href, ready: document.readyState, startedAfter: Math.round(performance.timeOrigin - since), loadEventEnd: Math.round(entry?.loadEventEnd ?? 0) };
+        }, startedAt),
+        new Promise<null>((done) => setTimeout(() => done(null), 3000)),
+      ]).catch(() => null);
+      if (!state || state.startedAfter < -100 || state.loadEventEnd <= 0) {
+        error.message += `\nThe page itself reported: ${JSON.stringify(state)}`;
+        throw error;
+      }
+      base.info().annotations.push({ type: "missed load event", description: page.url() });
+      return null;
+    }
+  };
+  page.setDefaultNavigationTimeout(15_000);
+  page.goto = guard(page.goto.bind(page));
+  page.reload = guard(page.reload.bind(page));
+}
 
 /** Every test also fails on page errors, blocked content and unexpected console errors. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
+      if (browserName === "firefox") tolerateMissedLoadEvent(page);
       const problems: string[] = [];
       page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
       page.on("console", (m) => {
