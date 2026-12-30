@@ -35,18 +35,21 @@ const confirmUrl = (next: string) => `${window.location.origin}/auth/confirm?nex
 
 function Shell({ title, intro, error, onSubmit, busy, action, children, links }: { title: string; intro: string; error: string; onSubmit: (e: FormEvent<HTMLFormElement>) => void; busy: boolean; action: string; children: ReactNode; links?: ReactNode }) {
   // Before the scripts load, the browser itself would submit the form. A GET would put the password in the address.
+  // The fields wait as well: React may draw them again when it takes over, and anything typed by then would be lost.
   const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
   return (
     <div className="mx-auto max-w-md py-12">
       <Logo variant="symbol" className="mb-6 h-12 w-auto" title="" />
       <h1 className="text-2xl">{title}</h1>
       <p className="mt-2 text-soft">{intro}</p>
-      <form method="post" onSubmit={onSubmit} className="mt-6 space-y-4">
-        {children}
-        {error && <Notice tone="error">{error}</Notice>}
-        <Button type="submit" variant="primary" disabled={busy || !ready} className="w-full">
-          {action}
-        </Button>
+      <form method="post" onSubmit={onSubmit} className="mt-6">
+        <fieldset disabled={!ready} className="min-w-0 space-y-4">
+          {children}
+          {error && <Notice tone="error">{error}</Notice>}
+          <Button type="submit" variant="primary" disabled={busy} className="w-full">
+            {action}
+          </Button>
+        </fieldset>
       </form>
       {links && <div className="mt-5 flex flex-wrap justify-between gap-3 text-sm [&_a]:underline [&_a]:underline-offset-4">{links}</div>}
     </div>
