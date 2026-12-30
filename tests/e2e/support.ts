@@ -32,11 +32,26 @@ function tolerateMissedLoadEvent(page: Page) {
   page.reload = guard(page.reload.bind(page));
 }
 
+/**
+ * WebKit reports "due to access control checks" as a page error when a page is left while a link preload is arriving. Seen in CI
+ * run 52809009371 and reproduced with a proxy that delays preloads: 32 errors in 10 early departures, none when the page was
+ * quiet first. So the tests let it finish. The message itself is not ignored, and would still fail a test.
+ */
+function leaveQuietly(page: Page) {
+  const wait = <A extends unknown[]>(navigate: (...args: A) => Promise<Response | null>) => async (...args: A) => {
+    await page.waitForLoadState("networkidle");
+    return navigate(...args);
+  };
+  page.goto = wait(page.goto.bind(page));
+  page.reload = wait(page.reload.bind(page));
+}
+
 /** Every test also fails on page errors, blocked content and unexpected console errors. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ page, browserName }, use) => {
       if (browserName === "firefox") tolerateMissedLoadEvent(page);
+      if (browserName === "webkit") leaveQuietly(page);
       const problems: string[] = [];
       page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
       page.on("console", (m) => {
