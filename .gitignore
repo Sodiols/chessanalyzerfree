@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.next-cloud/
+out/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.artifacts/
+public/engine/
+supabase/.temp/
+supabase/.branches/

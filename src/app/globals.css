@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@theme {
+  --color-canvas: #15181a;
+  --color-panel: #1d2124;
+  --color-raised: #272c30;
+  --color-line: #363d42;
+  --color-line-strong: #6b757b;
+  --color-ink: #edeae2;
+  --color-soft: #b0b7bb;
+  --color-emerald: #4fb58c;
+  --color-emerald-deep: #1f7a58;
+  --color-emerald-ink: #0c1a14;
+  --color-square-light: #e6d9bf;
+  --color-square-dark: #6f7f8c;
+  --color-great: #7fb2e5;
+  --color-inaccuracy: #dcb44e;
+  --color-mistake: #ec8f55;
+  --color-blunder: #f07a72;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  html { color-scheme: dark; background: var(--color-canvas); color: var(--color-ink); }
+  body { font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; min-height: 100dvh; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-stretch: 112%; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-emerald); outline-offset: 2px; }
+  button, select, input, textarea { font: inherit; }
+  button:not(:disabled), select, summary, [role="tab"] { cursor: pointer; }
+  ::selection { background: var(--color-emerald-deep); color: #fff; }
+}
+
+@utility figures { font-variant-numeric: tabular-nums lining-nums; }
+
+/* The board is the largest square that fits both the column and the height of the window. */
+.board-fit { width: 100%; max-width: calc(100dvh - 12.5rem); min-width: 0; margin-inline: auto; }
+@media (max-width: 1023px) { .board-fit { max-width: min(100%, calc(100dvh - 12rem), 640px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  html { color-scheme: light; background: #fff; color: #111; }
+  .no-print { display: none !important; }
+  .print-sheet, .print-sheet *:not([data-square], [data-square] *) { color: #111 !important; background: transparent !important; border-color: #bbb !important; }
+  .print-sheet [data-square] { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet svg rect { stroke: #555; stroke-width: 0.2; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet .print-board { width: 9cm; margin-bottom: 0.6cm; }
+  .print-sheet .break-avoid { break-inside: avoid; }
+}

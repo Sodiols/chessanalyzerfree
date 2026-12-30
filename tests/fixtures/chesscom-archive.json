@@ -1,0 +1,27 @@
+{
+  "games": [
+    {
+      "url": "https://www.chess.com/game/live/700000001",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2025.03.02\"]\n[White \"fixture_ann\"]\n[Black \"fixture_ben\"]\n[Result \"0-1\"]\n[UTCDate \"2025.03.02\"]\n[UTCTime \"10:00:00\"]\n[WhiteElo \"812\"]\n[BlackElo \"845\"]\n[TimeControl \"180+2\"]\n[Termination \"fixture_ben won by checkmate\"]\n[Link \"https://www.chess.com/game/live/700000001\"]\n\n1. f3 {[%clk 0:03:01]} 1... e5 {[%clk 0:03:01.5]} 2. g4 {[%clk 0:03:00]} 2... Qh4# {[%clk 0:03:02]} 0-1\n",
+      "time_control": "180+2", "end_time": 1740909660, "rated": true, "time_class": "blitz", "rules": "chess",
+      "fen": "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq -",
+      "white": { "username": "fixture_ann", "rating": 812, "result": "checkmated" },
+      "black": { "username": "fixture_ben", "rating": 845, "result": "win" }
+    },
+    {
+      "url": "https://www.chess.com/game/daily/700000001",
+      "pgn": "[Event \"Let's Play!\"]\n[Site \"Chess.com\"]\n[Date \"2025.03.01\"]\n[White \"fixture_ben\"]\n[Black \"fixture_ann\"]\n[Result \"1/2-1/2\"]\n[TimeControl \"1/86400\"]\n[Termination \"Game drawn by agreement\"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2\n",
+      "time_control": "1/86400", "end_time": 1741000000, "rated": true, "time_class": "daily", "rules": "chess",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -",
+      "white": { "username": "fixture_ben", "rating": 900, "result": "agreed" },
+      "black": { "username": "fixture_ann", "rating": 880, "result": "agreed" }
+    },
+    {
+      "url": "https://www.chess.com/game/live/700000003",
+      "pgn": "[Event \"Live Chess\"]\n[Result \"1-0\"]\n[Variant \"Crazyhouse\"]\n\n1. e4 e5 1-0\n",
+      "end_time": 1741100000, "time_class": "blitz", "rules": "crazyhouse",
+      "white": { "username": "fixture_ann", "rating": 812, "result": "win" },
+      "black": { "username": "fixture_ben", "rating": 845, "result": "resigned" }
+    }
+  ]
+}

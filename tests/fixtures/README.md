@@ -1,0 +1,3 @@
+- `lichess-q7ZvsdUF.pgn`: a public Lichess game. Lichess publishes its games under CC0.
+- `chesscom-archive.json`: original content written for this project in the shape of the Chess.com Published Data API. No real players.
+- Everything else is original.

@@ -1,0 +1,80 @@
+{
+ "source": "lichess.org server analysis, recorded 2026-12-30",
+ "judgments": [
+  {
+   "ply": 8,
+   "name": "Inaccuracy",
+   "best": "d5e4"
+  },
+  {
+   "ply": 18,
+   "name": "Inaccuracy",
+   "best": "f8e7"
+  },
+  {
+   "ply": 27,
+   "name": "Mistake",
+   "best": "e5d3"
+  },
+  {
+   "ply": 31,
+   "name": "Inaccuracy",
+   "best": "e1e2"
+  },
+  {
+   "ply": 32,
+   "name": "Blunder",
+   "best": "c6g2"
+  },
+  {
+   "ply": 36,
+   "name": "Mistake",
+   "best": "e7d5"
+  },
+  {
+   "ply": 37,
+   "name": "Mistake",
+   "best": "f1e1"
+  },
+  {
+   "ply": 39,
+   "name": "Inaccuracy",
+   "best": "e2h5"
+  },
+  {
+   "ply": 43,
+   "name": "Inaccuracy",
+   "best": "c1c7"
+  },
+  {
+   "ply": 50,
+   "name": "Mistake",
+   "best": "d7d6"
+  },
+  {
+   "ply": 53,
+   "name": "Inaccuracy",
+   "best": "d2e1"
+  },
+  {
+   "ply": 90,
+   "name": "Inaccuracy",
+   "best": "d6c6"
+  },
+  {
+   "ply": 94,
+   "name": "Mistake",
+   "best": "d7e7"
+  },
+  {
+   "ply": 107,
+   "name": "Blunder",
+   "best": "b3b4"
+  },
+  {
+   "ply": 117,
+   "name": "Inaccuracy",
+   "best": "f3g4"
+  }
+ ]
+}

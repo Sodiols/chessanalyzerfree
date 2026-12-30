@@ -1,0 +1,76 @@
+import { useEffect, useRef } from "react";
+import { shortPosition } from "@/domain/evaluation";
+import { LABEL_TEXT } from "@/domain/explain";
+import type { Game, GameMove } from "@/domain/game";
+import { readableComment } from "@/domain/pgn";
+import type { Assessment } from "@/domain/scoring";
+import { cn } from "@/lib/utils";
+import { evalAt, type GameAnalysis } from "./analyze-game";
+import { LABEL_TONE } from "./labels";
+
+type Props = { game: Game; analysis: GameAnalysis | null; ply: number; onSelect: (ply: number) => void; className?: string };
+
+/** Laid out like a score sheet. The line under a move is as long as the expected score it gave up. */
+export function MoveList({ game, analysis, ply, onSelect, className }: Props) {
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector<HTMLElement>("[aria-current]");
+    if (!box) return;
+    // Scrolls the list only, never the page.
+    if (!row) box.scrollTop = 0;
+    else {
+      const offset = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (offset < 0 || offset > box.clientHeight - 48) box.scrollTop += offset - box.clientHeight / 2;
+    }
+  }, [ply]);
+
+  const rows: { number: number; w?: GameMove; b?: GameMove }[] = [];
+  for (const move of game.moves) {
+    if (move.side === "w" || !rows.length) rows.push({ number: move.moveNumber });
+    rows.at(-1)![move.side] = move;
+  }
+  return (
+    <ol ref={list} aria-label="Moves" className={cn("figures overflow-y-auto overscroll-contain", className)} tabIndex={-1}>
+      {rows.map((row) => {
+        const comments = [row.w, row.b].flatMap((m) => (readableComment(m?.comment) ? [`${m!.san}: ${readableComment(m!.comment)}`] : []));
+        return (
+          <li key={row.w?.ply ?? row.b?.ply} className="border-b border-line/60">
+            <div className="grid grid-cols-[2.75rem_1fr_1fr] items-stretch">
+              <span className="self-center pl-2 text-sm text-soft">{row.number}</span>
+              {row.w ? <Cell move={row.w} analysis={analysis} assessment={analysis?.assessments[row.w.ply - 1]} active={ply === row.w.ply} onSelect={onSelect} /> : <span className="self-center px-2 text-soft">…</span>}
+              {row.b && <Cell move={row.b} analysis={analysis} assessment={analysis?.assessments[row.b.ply - 1]} active={ply === row.b.ply} onSelect={onSelect} />}
+            </div>
+            {comments.length > 0 && <p className="px-2 pb-1.5 pl-11 text-sm break-words text-soft">{comments.join(" ")}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Cell({ move, assessment: a, analysis, active, onSelect }: { move: GameMove; assessment?: Assessment; analysis: GameAnalysis | null; active: boolean; onSelect: (ply: number) => void }) {
+  const label = a?.label;
+  const quiet = label === "good" || label === "excellent" || label === "book" || label === "best" || label === "forced";
+  const value = evalAt(analysis, move.ply);
+  return (
+    <button
+      type="button"
+      aria-current={active ? "step" : undefined}
+      onClick={() => onSelect(move.ply)}
+      className={cn("relative flex h-9 min-w-0 items-center gap-1.5 px-2 text-left hover:bg-raised", active && "bg-emerald-deep text-white hover:bg-emerald-deep")}
+    >
+      <span className="font-medium">{move.san}</span>
+      {label && !quiet && (
+        <span aria-hidden className={cn("font-bold", active ? "text-white" : LABEL_TONE[label])}>
+          {LABEL_TEXT[label].symbol}
+        </span>
+      )}
+      {label && <span className="sr-only">{LABEL_TEXT[label].name}</span>}
+      {value && <span className={cn("ml-auto text-xs", active ? "text-white" : "text-soft")}>{shortPosition(value)}</span>}
+      {!!a?.loss && a.loss > 0.01 && (
+        <span aria-hidden className={cn("absolute bottom-0 left-2 h-0.5", label && !active ? LABEL_TONE[label] : "text-white")} style={{ width: `calc((100% - 1rem) * ${Math.min(1, a.loss * 2)})`, background: "currentColor" }} />
+      )}
+    </button>
+  );
+}
