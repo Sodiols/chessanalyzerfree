@@ -20,14 +20,26 @@ Roll back with "Instant Rollback" in Vercel. Migrations are only ever added, so 
 
 ## Supabase
 
-Local, needs Docker (not available on the machine this was built on, so **unverified here**; CI has a job for it):
+Local, needs Docker:
 
 ```bash
-npx supabase start
-npx supabase db reset
+npx supabase@3.8.0 start
 ```
 
-Local email appears at http://127.0.0.1:54324.
+This applies all migrations. Local email appears at http://127.0.0.1:54324. To run the same tests as CI on Linux or macOS:
+
+```bash
+node scripts/stack-env.mjs .env.stack
+set -a; . ./.env.stack; set +a
+npm run test:stack
+npm run build:cloud-test && npm run test:cloud
+```
+
+The `database` job in CI does this on every push, then lints the schemas and rehearses a restore. It never contacts a hosted project.
+
+### Why lint is limited to `public,private`
+
+`supabase db lint` without `--schema` also checks schemas that Supabase manages. Its function `extensions.apply_pg_net_grants()` creates `extensions.grant_pg_net_api_access()` while it runs, so a static check finds the helper missing (SQLSTATE 42883) on every fresh database. Both come from migration `20261106000000_pg_net_grants_as_postgres.sql` in `supabase/postgres`. This project does not use `pg_net` and must not change those functions. `scripts/check-lint.sh` confirms the owner, lints both application schemas, and plants a broken function in each to prove that the lint still fails on real errors. If a new schema is added, add it there.
 
 Remote:
 
@@ -37,13 +49,13 @@ npx supabase db push --dry-run
 npx supabase db push
 ```
 
-Migrations run in file name order: `20261230000001_core.sql`, then `20261230000002_provider_throttle.sql`.
+Migrations run in file name order: `20261230000001_core.sql`, `20261230000002_provider_throttle.sql`, `20261231000001_storage_quota.sql`. Never edit one after it has been applied anywhere. Do not use `supabase config push`: `supabase/config.jsonc` has local addresses and raised rate limits.
 
 Then in the dashboard:
 
 1. Auth, URL configuration: set the site URL, and add `https://<domain>/auth/confirm` as a redirect.
-2. Auth, email templates: point the links at `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup&next=/settings` for confirmation, and the same with `type=recovery` for recovery. The default templates also work, but only in the browser that asked for them.
-3. Custom SMTP: needed before public sign-up. The built-in sender is limited to a few messages an hour. Guest mode does not depend on email.
+2. Auth, email templates: use `supabase/templates/confirmation.html` for confirmation. Its link is `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup`, which works on any device. For recovery use the same with `type=recovery`. The default templates also work, but only in the browser that asked for them. CI tests the first style for confirmation and the default style for recovery.
+3. Custom SMTP: needed before public sign-up. The built-in sender allows 2 emails an hour for the whole project, on every plan. Guest mode does not depend on email.
 4. Copy the project URL and publishable key. Set `SUPABASE_SECRET_KEY` only on the server.
 
 Optional Lichess verification: set `LICHESS_CLIENT_ID` to a stable name such as the domain. Lichess needs no registration. The redirect is `<site>/api/link/lichess/callback`. **Unverified against live Lichess.**
@@ -54,7 +66,7 @@ Limits from the pricing page on 2026-12-30: 500 MB database, 1 GB files (unused 
 
 - Measured: 4.9 KB per saved 125-ply game with analysis and all indexes (60 games in PGlite). A shared report of the same game is 15 to 16 KB of JSON before compression, so shares can outweigh games.
 - Plan with 10 KB per game to leave room for training and bloat: 400 MB is about 40,000 games.
-- Each account is limited to 1,000 games by a trigger.
+- Each account is limited by triggers to 1,000 games, 200 shared links, 20,000 attempts, 20 usernames and 25 MB in total. An ordinary full library uses about 5 MB. Without these, one account could fill the database. They do not stop someone from creating many accounts. If that happens, close sign-up in Auth first. CAPTCHA would need a change in the sign-up form before it can be switched on.
 - Act at 300 MB, stop adding features that store data at 400 MB. Never delete private history to make room.
 
 ```sql
@@ -70,7 +82,7 @@ A paused project does not affect guests. Signed-in people keep working locally a
 The free plan has no managed backups. Run weekly and before each migration, and keep the files encrypted because they hold private games and email addresses.
 
 ```bash
-npx supabase db dump --data-only --schema public,auth -f backup.sql
+npx supabase db dump --data-only --use-copy --exclude private.provider_leases --file backup.sql
 ```
 
 Restore into an empty project with the same migrations applied:
@@ -79,7 +91,9 @@ Restore into an empty project with the same migrations applied:
 psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 -c "set session_replication_role = replica" -f backup.sql
 ```
 
-`tests/db/restore.test.ts` runs this for the `public` schema on every test run: a real `pg_dump`, a fresh migrated database, then row, policy, share and deletion checks. The `auth` schema part needs a real Supabase stack and is **unverified**.
+The dump includes accounts and password hashes. `private.provider_leases` is left out because the migrations already create its two rows.
+
+`scripts/check-restore.mjs` rehearses exactly these commands in CI: back up, wipe, restore, sign in with the old password, compare the game, and check that another account cannot read it. Restoring into a hosted project is **unverified**.
 
 People can export their own games as PGN, or everything as JSON, in Settings.
 

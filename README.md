@@ -25,6 +25,7 @@ For a production build, run `npm run build` and then `npm start`.
 | `npm test` | Unit tests, the real engine in Node, and the migrations and access rules on PostgreSQL (PGlite) |
 | `npm run build && npm run test:e2e` | The production build in Chromium, Firefox and WebKit |
 | `npm run build:cloud-test && npm run test:cloud` | Account flows against a local stand-in for Supabase |
+| `npm run test:stack` | The same code against a running `supabase start` (see OPERATIONS.md) |
 | `npm run check:secrets` | No credentials in the source or browser files |
 | `npm run test:live` | Opt-in requests to the real Chess.com and Lichess |
 | `npm run bench:engine` | Engine timings in real browsers against a running build |

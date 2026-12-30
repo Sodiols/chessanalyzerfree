@@ -10,17 +10,31 @@ Last updated 2026-12-30. Evidence is from this machine (Windows 11, Node 24) unl
 | M03 Engine | Done | Cancel, resume, crash, stale messages, cache keys and switching games. |
 | M04 Scoring | Done | Label and accuracy tests. 6 of 7 serious errors agree with Lichess on one real game. |
 | M05 Workspace and reports | Done | PGN export read back by two parsers. Printed report inspected. |
-| M06 Accounts | Built, not run against real Supabase | Migrations, access rules, saving, sharing, quota and restore on PostgreSQL (PGlite). Browser flows against a local stand-in for the HTTP API. |
+| M06 Accounts | Done locally, no hosted project | Migrations, access rules, saving, sharing, limits and restore on PGlite, and on the real local Supabase stack in CI. |
 | M07 Statistics and openings | Done | Unit tests, and a live import of 40 Lichess games. |
 | M08 Training | Done | Generation, rejection reasons, schedule and time zone tests. Full loop in the browser. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
+| M10 CI and real Supabase | Done in CI | See below. |
+
+## M10
+
+First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 browser tests included. `database` failed in the lint step only.
+
+- Cause: Supabase's own function `extensions.apply_pg_net_grants()`, owned by `supabase_admin`. It creates a helper while it runs, so a static check reports SQLSTATE 42883. Confirmed in the `supabase/postgres` source and by an ownership query in CI. Not related to this project's migrations.
+- Fix: lint `public,private`. The script also plants a broken function in each schema and requires the lint to fail, so the check stays honest.
+- Migration review for the free plan: both existing migrations apply to real Supabase without extensions, superuser rights or changes. One gap found: only the number of games was limited, so a single account could have filled 500 MB. `20261231000001_storage_quota.sql` adds limits for total size, shares, attempts and usernames.
+- New real-stack tests: Auth, PostgREST, isolation, saving after a lost answer, sync to a second device, sharing, end date, revocation, tampered tokens, account deletion, the server throttle, the browser account journey with links from captured email, and backup with restore.
+- History scan: no credentials, keys, environment files or local paths in any commit. Commits show the author's Git email address, which is public in this repository.
+- Actions moved off the deprecated Node 20 runtime. The Supabase CLI is pinned to 3.8.0.
 
 ## Last full run
 
 - `npm run lint`, `npm run typecheck`: clean.
-- `npm test`: 166 passed, 0 skipped (15 files).
+- `npm test`: 167 passed, 0 skipped (15 files).
 - `npm run test:e2e`: Chromium 26 passed, Firefox 5 passed, WebKit 5 passed. Firefox and WebKit run the core subset on purpose.
-- `npm run test:cloud`: 5 passed.
+- `npm run test:cloud`: 5 passed against the stand-in, and 5 passed in CI against real Supabase.
+- `npm run test:stack`: 14 passed in CI against real Supabase.
+- Backup and restore rehearsal: passed in CI.
 - `npm run test:live`: 4 passed.
 - `npm run check:secrets`: clean. `npm audit --omit=dev`: 0 vulnerabilities.
 
@@ -28,11 +42,11 @@ Run the browser suites one after another. With three at once on this machine the
 
 ## Not verified
 
-- Real Supabase (Auth, PostgREST, email) and `supabase start`: no Docker here. CI has a database job that has never run.
-- CI itself: the repository has not been pushed.
+- A hosted Supabase project: its Auth settings, email templates, custom SMTP, real mail delivery, and restoring into it.
+- `supabase start` on this Windows machine: no Docker. It is only run in CI on Linux.
 - Vercel, including whether Chess.com accepts requests from its addresses.
 - Lichess verification against live Lichess. Only the refusal paths were tested.
-- The shared provider throttle across real instances. The SQL is tested, the HTTP call is not.
+- The shared provider throttle between separate Vercel instances. The app's own throttle code and its lease were tested against real Supabase from one process.
 - Phones and tablets. Touch and small screens were emulated in Chromium.
 - Screen readers. Checked with axe, roles and keyboard only.
 
@@ -44,6 +58,6 @@ Run the browser suites one after another. With three at once on this machine the
 
 ## Next
 
-1. Push to GitHub and get CI green, especially the database job.
-2. Create a Supabase project and a Vercel preview, following OPERATIONS.md, and run the smoke check there.
+1. Create a Supabase project, apply the three migrations and set up Auth, following OPERATIONS.md. Needs the owner's approval.
+2. Create a Vercel preview and run the smoke check there. Needs the owner's approval.
 3. Compare labels with 20 or more analyzed games and adjust thresholds, raising `EVAL_VERSION`.

@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: bash scripts/annotate.sh "ESLint" npm run lint
       - run: bash scripts/annotate.sh "TypeScript" npm run typecheck
-      - run: npm test
+      - run: bash scripts/annotate.sh "Unit and database tests" npm test
       - run: npm audit --omit=dev --audit-level=high
   browser:
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
       - name: Lint application schemas
         run: bash scripts/annotate.sh "Database lint" bash scripts/check-lint.sh
       - name: Auth, API, isolation, saving, sync and sharing
-        run: npm run test:stack
+        run: bash scripts/annotate.sh "Real Supabase tests" npm run test:stack
       - run: npx playwright install --with-deps chromium
       - run: bash scripts/annotate.sh "Build with accounts" npm run build:cloud-test
       - name: Account journey in a browser
