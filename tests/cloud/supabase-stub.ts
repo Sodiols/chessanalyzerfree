@@ -7,7 +7,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import { as, freshDatabase } from "../db/harness.ts";
 
-const PORT = Number(process.env.STUB_PORT ?? 54399);
+const PORT = Number(process.env.STUB_PORT ?? 24399);
 const db = await freshDatabase();
 type User = { id: string; email: string; password: string; confirmed: boolean };
 const users = new Map<string, User>();

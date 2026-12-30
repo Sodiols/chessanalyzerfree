@@ -26,7 +26,7 @@ Local, needs Docker:
 npx supabase@3.8.0 start
 ```
 
-This applies all migrations. Local email appears at http://127.0.0.1:54324. To run the same tests as CI on Linux or macOS:
+This applies all migrations. Local email appears at http://127.0.0.1:24324. The ports are not the Supabase defaults on purpose, see `scripts/check-ports.sh`. Stop it with `npx supabase@3.8.0 stop`. To run the same tests as CI on Linux or macOS:
 
 ```bash
 node scripts/stack-env.mjs .env.stack

@@ -52,7 +52,10 @@ jobs:
       - uses: supabase/setup-cli@v3
         with: { version: "${{ env.SUPABASE_CLI }}" }
       - run: npm ci
-      - run: bash scripts/annotate.sh "Supabase start" supabase start
+      - run: bash scripts/annotate.sh "Ports" bash scripts/check-ports.sh
+      - name: Supabase start
+        # If it fails, the ports are looked at again while the culprit is still there. The failure stands either way.
+        run: bash scripts/annotate.sh "Supabase start" bash -c 'supabase start || { code=$?; bash scripts/check-ports.sh; exit $code; }'
       - run: bash scripts/annotate.sh "Stack settings" node scripts/stack-env.mjs
       - name: Lint application schemas
         run: bash scripts/annotate.sh "Database lint" bash scripts/check-lint.sh
@@ -67,3 +70,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: database-traces, path: .artifacts, include-hidden-files: true }
+      - name: Stop the stack and free its ports
+        if: always()
+        run: |
+          supabase stop --no-backup
+          bash scripts/annotate.sh "Ports after cleanup" bash scripts/check-ports.sh

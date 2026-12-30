@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 /** The same browser tests run against the stand-in on a developer machine and against `supabase start` in CI. */
 const REAL = process.env.SUPABASE_STACK === "1";
-export const SUPABASE = REAL ? process.env.NEXT_PUBLIC_SUPABASE_URL! : "http://127.0.0.1:54399";
+export const SUPABASE = REAL ? process.env.NEXT_PUBLIC_SUPABASE_URL! : "http://127.0.0.1:24399";
 
 /** The link a person would click. With the real stack it is read from the captured email. */
 export async function emailedLink(page: Page, email: string, type: "signup" | "recovery"): Promise<string> {

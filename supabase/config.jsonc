@@ -1,11 +1,13 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   "project_id": "chess-analysis",
-  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public"], "max_rows": 200 },
-  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17 },
-  "studio": { "enabled": true, "port": 54323 },
-  // Captures local email at http://127.0.0.1:54324. No real mail is sent.
-  "local_smtp": { "enabled": true, "port": 54324 },
+  // Below the range systems use for outgoing connections (Linux from 32768, Windows and macOS from 49152). The Supabase
+  // defaults lie inside it, so any download could take one before the stack starts. See scripts/check-ports.sh.
+  "api": { "enabled": true, "port": 24321, "schemas": ["public"], "extra_search_path": ["public"], "max_rows": 200 },
+  "db": { "port": 24322, "shadow_port": 24320, "major_version": 17 },
+  "studio": { "enabled": true, "port": 24323 },
+  // Captures local email at http://127.0.0.1:24324. No real mail is sent.
+  "local_smtp": { "enabled": true, "port": 24324 },
   // Not used by this app.
   "realtime": { "enabled": false },
   "storage": { "enabled": false },
