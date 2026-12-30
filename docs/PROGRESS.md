@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-30. Evidence is from this machine (Windows 11, Node 24) unless noted.
+Last updated 2026-12-31. Evidence is from this machine (Windows 11, Node 24) unless noted.
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Last updated 2026-12-30. Evidence is from this machine (Windows 11, Node 24) unl
 | M08 Training | Done | Generation, rejection reasons, schedule and time zone tests. Full loop in the browser. |
 | Plytrace brand | Done | One source for the logo (`src/config/brand.json`). Checked in the header, footer, home, sign-in, report, print, favicon at 16 px and social preview. |
 | Move badges | Done | All ten labels, four corners, both orientations, castling, en passant, underpromotion, cancelling mid-flight, reduced motion and hidden answers in a browser. Filmed frame by frame. |
-| Sound | Done, not checked in Safari | 34 original sounds, approved by ear by the owner. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox. |
+| Sound | Done, not checked on a real Safari or phone | 34 original sounds, approved by ear by the owner. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox, and in WebKit on Linux in CI. Good and forced moves sound like the piece alone. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 
@@ -26,6 +26,10 @@ First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 br
 - Cause: Supabase's own function `extensions.apply_pg_net_grants()`, owned by `supabase_admin`. It creates a helper while it runs, so a static check reports SQLSTATE 42883. Confirmed in the `supabase/postgres` source and by an ownership query in CI. Not related to this project's migrations.
 - Fix: lint `public,private`. The script also plants a broken function in each schema and requires the lint to fail, so the check stays honest.
 - Second failure, run 52782002135: one Firefox test timed out opening a page. Reproduced on the committed build in about 1 of 100 page loads under load: the browser had recorded the load event after 565 ms, the page was complete and nothing was loading, but Playwright 1.62.1 did not report it. `tests/e2e/support.ts` now accepts a navigation only when the browser itself recorded that finished load, and otherwise fails with the page state in the message. A page that is really stuck was checked and still fails. In about 1,000 guarded loads it was needed twice. One other rejection was seen before the state was reported, and its cause is not known.
+- Third failure, run 52804675021 (commit bda5e72): `supabase start` could not bind 54322, "address already in use", on a fresh machine. The same commit passed when run again (52806000329), so it is intermittent. CI reports that Linux gives ports 32768 to 60999 to outgoing connections. The Supabase defaults lie inside that range, and the job opens hundreds of connections before the start, so one of them holding the port is the likely cause. The process itself could not be named, because the machine was gone. Fix: the stack uses 24320 to 24324 and the stand-in 24399. `scripts/check-ports.sh` checks before the start that the ports are free and outside the range, and names the process if not. The stack is always stopped at the end and the ports are checked again.
+- Fourth failure, run 52809009371: WebKit reports a page error when a test leaves a page while a link preload is arriving. Reproduced with a delaying proxy, 35 errors in 10 early departures and none when the page was quiet first. WebKit tests now let the page finish. The message is not filtered out.
+- Found on the way: on a slow machine, text typed into the account forms before React took over was lost, and the form then refused to submit. It happened in 3 of 6 local runs. The fields are now inactive until the page is ready, and 10 of 10 runs passed.
+- **Verified: run 52811000209 (commit adb5c23) passed all three jobs.** 189 unit and database tests, 63 browser tests in Chromium, Firefox and WebKit, 5 account tests against the stand-in and 5 against real Supabase, 14 real-stack tests, the schema lint with its planted errors, and backup with restore. No test, lint or restore step was removed.
 - Migration review for the free plan: both existing migrations apply to real Supabase without extensions, superuser rights or changes. One gap found: only the number of games was limited, so a single account could have filled 500 MB. `20261231000001_storage_quota.sql` adds limits for total size, shares, attempts and usernames.
 - New real-stack tests: Auth, PostgREST, isolation, saving after a lost answer, sync to a second device, sharing, end date, revocation, tampered tokens, account deletion, the server throttle, the browser account journey with links from captured email, and backup with restore.
 - History scan: no credentials, keys, environment files or local paths in any commit. Commits show the author's Git email address, which is public in this repository.
@@ -34,11 +38,11 @@ First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 br
 ## Last full run
 
 - `npm run lint`, `npm run typecheck`: clean.
-- `npm test`: 188 passed (17 files).
-- `npm run test:e2e`: Chromium 47 passed. Firefox 8 passed. WebKit 7 passed, 1 skipped (sound, see below). Firefox and WebKit run the core subset on purpose. The groups were run separately; one Chromium test failed on an ambiguous locator, was corrected and passed when its file was run again.
-- `npm run test:cloud`: 5 passed against the stand-in. Before the redesign, 5 passed in CI against real Supabase.
-- `npm run test:stack`: 14 passed in CI against real Supabase, before the redesign. Backup and restore rehearsal: passed in CI. Neither was repeated, and no database code changed.
-- `npm run motion:record`: 26 clips. In the film the Brilliant landing follows the piece by 350 ms on desktop and 355 ms on a phone, against 352 ms by design. No clipped samples.
+- `npm test`: 189 passed (17 files) in CI. Locally the unit part passed again, 169.
+- `npm run test:e2e`: 63 passed in CI, with nothing skipped: Chromium 47, Firefox 8, WebKit 8. Firefox and WebKit run the core subset on purpose. On Windows one WebKit sound test is skipped, because that build has no Web Audio.
+- `npm run test:cloud`: 5 passed locally and in CI against the stand-in, and 5 in CI against real Supabase.
+- `npm run test:stack`: 14 passed in CI. Backup and restore rehearsal: passed in CI.
+- `npm run motion:record`: filmed again after the sound change. The Brilliant landing follows the piece by 350 ms on desktop and phone, against 352 ms by design. No clipped samples.
 - `npm run check:secrets`: clean. `npm audit --omit=dev`: 0 vulnerabilities.
 - `npm run test:live`: 4 passed before the redesign. Not repeated, because the provider code did not change.
 
@@ -53,7 +57,7 @@ Run the browser suites one after another. With three at once on this machine the
 - Vercel, including whether Chess.com accepts requests from its addresses.
 - Lichess verification against live Lichess. Only the refusal paths were tested.
 - The shared provider throttle between separate Vercel instances. The app's own throttle code and its lease were tested against real Supabase from one process.
-- Sound in Safari. Playwright's WebKit for Windows has no Web Audio. The app stays silent there without errors. FLAC and the calls used are supported by Safari, but that needs a real device.
+- Sound on a real Safari, iPhone or iPad. WebKit on Linux plays it in CI, which is the same engine but not the same audio system.
 - Phones and tablets. Touch and small screens were emulated in Chromium.
 - Screen readers. Checked with axe, roles and keyboard only.
 
