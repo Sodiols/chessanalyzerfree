@@ -24,6 +24,8 @@ export default function LicensesPage() {
         <li>Archivo typeface by Omnibus-Type, SIL Open Font License 1.1.</li>
         <li>Lucide icons, ISC license.</li>
       </ul>
+      <h2>Sounds</h2>
+      <p>Every sound was made for {site.name}. They are calculated by a script in this project and contain no recordings or samples.</p>
       <h2>Software</h2>
       <p>chess.js (BSD-2-Clause). Next.js, React, Radix UI, Recharts, Tailwind CSS, Zod and the Supabase client (MIT). idb (ISC).</p>
       <h2>Independence</h2>

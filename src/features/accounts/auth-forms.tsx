@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form";
 import { Notice } from "@/components/ui/state";
@@ -37,6 +38,7 @@ function Shell({ title, intro, error, onSubmit, busy, action, children, links }:
   const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
   return (
     <div className="mx-auto max-w-md py-12">
+      <Logo variant="symbol" className="mb-6 h-12 w-auto" title="" />
       <h1 className="text-2xl">{title}</h1>
       <p className="mt-2 text-soft">{intro}</p>
       <form method="post" onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -88,6 +90,7 @@ export function LoginForm() {
 function Sent({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-md py-12" role="status">
+      <Logo variant="symbol" className="mb-6 h-12 w-auto" title="" />
       <h1 className="text-2xl">Check your email</h1>
       <p className="mt-2 text-soft">{children}</p>
     </div>

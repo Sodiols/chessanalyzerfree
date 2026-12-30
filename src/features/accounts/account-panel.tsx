@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { SettingsSection } from "@/components/settings-section";
 import { Checkbox, Field } from "@/components/ui/form";
 import { Notice } from "@/components/ui/state";
 import { cloudEnabled } from "@/config/env";
@@ -22,10 +23,8 @@ export function Account({ store, report }: { store: LocalStore; report: Report }
   if (!cloudEnabled) return null;
   if (session.status !== "signed-in") {
     return (
-      <section>
-        <h2 className="text-xl">Account</h2>
-        <p className="mt-1 max-w-2xl text-soft">You are using the app as a guest. An account lets you save chosen games to the cloud, open them on other devices and share reports.</p>
-        <div className="mt-4 flex gap-2">
+      <SettingsSection title="Account" intro="You are using the app as a guest. An account lets you save chosen games to the cloud, open them on other devices and share reports.">
+        <div className="flex gap-2">
           <Button asChild variant="primary">
             <Link href="/signup">Create an account</Link>
           </Button>
@@ -33,7 +32,7 @@ export function Account({ store, report }: { store: LocalStore; report: Report }
             <Link href="/login?next=/settings">Sign in</Link>
           </Button>
         </div>
-      </section>
+      </SettingsSection>
     );
   }
   return <SignedIn key={session.userId} store={store} report={report} email={session.email} />;
@@ -112,14 +111,9 @@ function SignedIn({ store, report, email }: { store: LocalStore; report: Report;
   const pages = cloud ? Math.max(1, Math.ceil(cloud.total / cloud.pageSize)) : 1;
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl">Account</h2>
-          <p className="mt-1 text-soft">Signed in as {email}</p>
-        </div>
-        <Button onClick={() => setDialog("sign-out")}>Sign out</Button>
-      </div>
+    <SettingsSection title="Account" intro={<>Signed in as <span className="break-all">{email}</span></>}>
+      <div className="space-y-7">
+      <Button onClick={() => setDialog("sign-out")}>Sign out</Button>
       {cloudError && (
         <Notice tone="error" action={<Button size="sm" onClick={() => void refresh()}>Try again</Button>}>
           {cloudError}
@@ -218,7 +212,8 @@ function SignedIn({ store, report, email }: { store: LocalStore; report: Report;
       <SignOut open={dialog === "sign-out"} close={() => setDialog(null)} store={store} pending={pending.length} report={report} />
       <DeleteAccount open={dialog === "delete"} close={() => setDialog(null)} store={store} email={email} />
       <GuestGames open={dialog === "guest"} close={() => setDialog(null)} store={store} games={guests} onCopied={(ids) => void save(ids)} />
-    </section>
+      </div>
+    </SettingsSection>
   );
 }
 

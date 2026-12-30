@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Board } from "@/components/board";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Loading, Notice, PageHeader, Progress } from "@/components/ui/state";
 import { THEME_TEXT } from "@/domain/themes";
 import { EngineAborted } from "@/features/analysis/engine/types";
 import { useEngine } from "@/features/analysis/use-game-analysis";
+import { sounds } from "@/features/sound/manager";
 import { useStore, useTable } from "@/features/storage/provider";
 import { evalCache } from "@/features/storage/store";
 import { Exercise, type Result } from "@/features/training/exercise";
@@ -127,7 +129,7 @@ export function Training() {
                         Next exercise
                       </Button>
                     ) : (
-                      <Button variant="primary" onClick={() => open()}>
+                      <Button variant="primary" onClick={() => (open(), setTimeout(() => sounds.play([{ sound: "session", at: 0 }])))}>
                         Finish
                       </Button>
                     )
@@ -160,10 +162,10 @@ export function Training() {
     <>
       <PageHeader title="Training">Decisions from your own games, checked by a deeper search. The ones that cost most and happen most often come first.</PageHeader>
       {message && <Notice tone={message.tone} className="mb-6">{message.text}</Notice>}
-      <div className="grid gap-10 md:grid-cols-[1fr_18rem]">
+      <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="space-y-8">
           <section>
-            <h2 className="figures text-xl">{queue.length === 0 ? "Nothing is due today" : queue.length === 1 ? "1 exercise is due" : `${queue.length} exercises are due`}</h2>
+            <h2 className="figures text-lg">{queue.length === 0 ? "Nothing is due today" : queue.length === 1 ? "1 exercise is due" : `${queue.length} exercises are due`}</h2>
             {queue.length > 0 ? (
               <>
                 <p className="mt-1 text-soft">Mostly {themes.map((t) => THEME_TEXT[t].name.toLowerCase()).join(", ")}.</p>
@@ -177,7 +179,7 @@ export function Training() {
           </section>
           {(waiting.length > 0 || run) && (
             <section className="border-t border-line pt-6">
-              <h2 className="text-xl">Make new exercises</h2>
+              <h2 className="text-lg">Make new exercises</h2>
               <p className="mt-1 max-w-xl text-soft">
                 {waiting.length === 1 ? "1 mistake has" : `${waiting.length} mistakes have`} not been checked yet. Each one is searched deeply to make sure there is a clear answer, which can take up to a minute.
               </p>
@@ -201,9 +203,16 @@ export function Training() {
             </section>
           )}
         </div>
+        <div className="space-y-8">
+        {queue[0] && (
+          <section aria-label="Next position">
+            <Board fen={queue[0].fen} orientation={queue[0].side} label="Next exercise" />
+            <p className="mt-2 text-sm text-soft">Next up. You are {queue[0].side === "w" ? "White" : "Black"}.</p>
+          </section>
+        )}
         {p.attempts > 0 && (
           <aside aria-label="Training record">
-            <h2 className="text-base">Your record</h2>
+            <h2 className="text-lg">Your record</h2>
             <dl className="figures mt-2 grid grid-cols-[1fr_auto] gap-y-1">
               <dt className="text-soft">Exercises tried</dt>
               <dd>{p.exercises}</dd>
@@ -216,6 +225,7 @@ export function Training() {
             </dl>
           </aside>
         )}
+        </div>
       </div>
     </>
   );

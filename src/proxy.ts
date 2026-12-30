@@ -33,5 +33,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // Static files, engine assets and public provider imports need neither a page policy nor a session.
-  matcher: ["/((?!_next/static|_next/image|engine/|api/import/|favicon.ico|icon.svg|robots.txt|sitemap.xml|.*\\.(?:png|svg|woff2)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|engine/|api/import/|favicon.ico|icon.svg|robots.txt|sitemap.xml|.*\\.(?:png|svg|woff2|flac)$).*)"],
 };

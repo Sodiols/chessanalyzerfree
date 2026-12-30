@@ -1,8 +1,8 @@
-# Chess Analysis
+# Plytrace
 
-Import a finished game from Chess.com, Lichess or a PGN, analyze it with Stockfish in your browser, see which decisions mattered, and practise them until they stick. It works without an account and keeps games on the device.
+Replay your game. Find the turning point. Import a finished game from Chess.com, Lichess or a PGN, see and hear the quality of every move on the board with Stockfish in your browser, and practise the decisions that mattered. It works without an account and keeps games on the device.
 
-"Chess Analysis" is a working title. Rename the product in `src/config/site.ts`.
+A ply is one player's move. The name lives in `src/config/site.ts`, the drawn logo in `src/config/brand.json`, and the package, database and export formats keep their technical name `chess-analysis`.
 
 ## Run it
 
@@ -29,6 +29,7 @@ For a production build, run `npm run build` and then `npm start`.
 | `npm run check:secrets` | No credentials in the source or browser files |
 | `npm run test:live` | Opt-in requests to the real Chess.com and Lichess |
 | `npm run bench:engine` | Engine timings in real browsers against a running build |
+| `npm run motion:record` | Films badges and sound from a build into `.artifacts` (needs ffmpeg) |
 
 Browser tests need `npx playwright install` once.
 
@@ -36,6 +37,8 @@ Browser tests need `npx playwright install` once.
 
 - `src/domain`: chess, scoring and explanations. No React, no network.
 - `src/features`: imports, analysis, openings, statistics, training, reports, accounts and storage.
+- `src/features/analysis/labels.tsx`: how each move quality looks and moves. `src/components/flight.ts`: the Brilliant entrance.
+- `src/features/sound`: what is heard and when. `npm run sounds:build` and `npm run brand:build` rewrite the sound and logo files.
 - `src/app`: pages and API routes.
 - `supabase/migrations`: tables, access rules and functions.
 - `docs/ARCHITECTURE.md`: decisions, limits and measurements.

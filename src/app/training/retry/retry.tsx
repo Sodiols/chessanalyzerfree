@@ -31,7 +31,7 @@ export function Retry() {
   if (!game || !analysis || !assessment?.best) {
     return (
       <EmptyState title="This position is not available" action={<Button asChild variant="primary"><Link href="/analyzer">Open the analyzer</Link></Button>}>
-        Analyze the game first, then choose “Retry this position” on one of its moves.
+        Analyze the game first, then choose “Try again” on one of its mistakes.
       </EmptyState>
     );
   }
@@ -60,6 +60,7 @@ export function Retry() {
         side={side}
         solution={solution}
         judge={judge}
+        success="retry"
         onFinish={() => {}}
         reveal={() => (
           <Reveal

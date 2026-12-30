@@ -4,6 +4,7 @@ import { positionExpected, shortPosition, type PositionEval } from "@/domain/eva
 import { LABEL_TEXT } from "@/domain/explain";
 import type { Game } from "@/domain/game";
 import { isCritical, type Assessment } from "@/domain/scoring";
+import { LABEL_LOOK } from "./labels";
 
 type Props = {
   game: Game;
@@ -13,8 +14,6 @@ type Props = {
   onSelect: (ply: number) => void;
 };
 type Row = { ply: number; white: number | null; text: string; move: string };
-
-const MARK: Partial<Record<string, string>> = { blunder: "#f07a72", mistake: "#ec8f55", brilliant: "#7fb2e5", great: "#7fb2e5" };
 
 /** White's expected score by move. The same light and dark as the bar beside the board. Positions without a result are gaps. */
 export default function EvalGraph({ game, evals, assessments, ply, onSelect }: Props) {
@@ -29,7 +28,7 @@ export default function EvalGraph({ game, evals, assessments, ply, onSelect }: P
         <span>White’s expected score</span>
         <span className="figures text-ink">{rows[ply]?.text}</span>
       </figcaption>
-      <div className="h-28 rounded-sm bg-[#0f1112]" role="img" aria-label="Expected score for White after each move. The move list holds the same values.">
+      <div className="h-24 rounded-sm bg-[#0f1112]" role="img" aria-label="Expected score for White after each move. The move list holds the same values.">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 4, right: 0, bottom: 4, left: 0 }} accessibilityLayer={false} style={{ cursor: "pointer" }} onClick={(state) => state.activeLabel !== undefined && onSelect(Number(state.activeLabel))}>
             <XAxis dataKey="ply" type="number" domain={[0, Math.max(1, game.moves.length)]} hide />
@@ -39,7 +38,7 @@ export default function EvalGraph({ game, evals, assessments, ply, onSelect }: P
             <ReferenceLine x={ply} stroke="#4fb58c" strokeWidth={2} />
             {assessments.filter(isCritical).map((a) => {
               const y = rows[a.ply]?.white;
-              const fill = MARK[a.label ?? ""];
+              const fill = a.label && LABEL_LOOK[a.label].fill;
               return y !== null && y !== undefined && fill ? <ReferenceDot key={a.ply} x={a.ply} y={y} r={4} fill={fill} stroke="#0f1112" strokeWidth={2} /> : null;
             })}
             <Tooltip

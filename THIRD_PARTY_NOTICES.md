@@ -10,6 +10,7 @@
 | chess.js | 1.4.0 | BSD-2-Clause | |
 | Next.js, React, Radix UI, Recharts, Tailwind CSS, Zod, react-chessboard, supabase-js, @supabase/ssr, clsx, tailwind-merge | see `package-lock.json` | MIT | |
 | idb | 8.0.4 | ISC | |
+| Plytrace logo and sounds | | Original to this project | `scripts/build-brand.mjs` (wordmark drawn from Archivo outlines) and `scripts/build-sounds.mjs` (calculated, no samples) |
 | Lichess game `q7ZvsdUF` (test fixture) | | CC0-1.0 | Public Lichess game |
 
 Before a public launch, have someone qualified confirm how GPL-3.0 applies to distributing this engine alongside the app, and choose a license for the app itself.

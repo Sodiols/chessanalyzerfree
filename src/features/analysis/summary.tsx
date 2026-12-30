@@ -1,8 +1,7 @@
 import { LABEL_TEXT } from "@/domain/explain";
 import type { Game } from "@/domain/game";
 import { summarize, type Assessment, type Label } from "@/domain/scoring";
-import { cn } from "@/lib/utils";
-import { LABEL_TONE } from "./labels";
+import { MoveMark } from "./labels";
 
 const ROWS: Label[] = ["brilliant", "great", "best", "excellent", "good", "book", "forced", "inaccuracy", "mistake", "blunder"];
 
@@ -12,17 +11,17 @@ export function Summary({ game, assessments }: { game: Game; assessments: Assess
   const rows = ROWS.filter((l) => w.counts[l] || b.counts[l]);
   return (
     <div>
-      <table className="figures w-full text-sm">
+      <table className="figures w-full table-fixed text-sm">
         <caption className="sr-only">Move quality for each player</caption>
         <thead>
           <tr className="border-b border-line text-left">
             <th scope="col" className="py-1.5 font-normal text-soft">
               Move quality
             </th>
-            <th scope="col" className="max-w-24 truncate py-1.5 pl-2 text-right font-medium">
+            <th scope="col" className="w-[4.75rem] truncate py-1.5 pl-2 text-right font-medium" title={game.white.name}>
               {game.white.name}
             </th>
-            <th scope="col" className="max-w-24 truncate py-1.5 pl-2 text-right font-medium">
+            <th scope="col" className="w-[4.75rem] truncate py-1.5 pl-2 text-right font-medium" title={game.black.name}>
               {game.black.name}
             </th>
           </tr>
@@ -34,17 +33,16 @@ export function Summary({ game, assessments }: { game: Game; assessments: Assess
             </th>
             {[w, b].map((s, i) => (
               <td key={i} className="py-1.5 text-right text-lg font-semibold">
-                {s.accuracy === null ? <span className="text-sm font-normal text-soft">Too few moves</span> : s.accuracy.toFixed(1)}
+                {s.accuracy === null ? <span className="text-sm font-normal text-soft">Too few</span> : s.accuracy.toFixed(1)}
               </td>
             ))}
           </tr>
           {rows.map((l) => (
             <tr key={l}>
-              <th scope="row" className="py-0.5 text-left font-normal">
-                <span aria-hidden className={cn("inline-block w-6 font-bold", LABEL_TONE[l])}>
-                  {LABEL_TEXT[l].symbol}
+              <th scope="row" className="py-[3px] text-left font-normal">
+                <span className="flex items-center gap-2">
+                  <MoveMark label={l} className="size-4.5" /> {LABEL_TEXT[l].name}
                 </span>
-                {LABEL_TEXT[l].name}
               </th>
               <td className="text-right">{w.counts[l] ?? 0}</td>
               <td className="text-right">{b.counts[l] ?? 0}</td>

@@ -84,6 +84,18 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 - Lichess verification: PKCE, state, no scopes. The token is used once to read the username and then revoked. It is not stored. Chess.com usernames cannot be verified and are shown as such.
 - Browser results are stored as `provenance = 'browser'`. No client role can write `verified`.
 
+## Move feedback
+
+One action by the person starts one chain, and every part of it reads the same numbers.
+
+- `usePosition` records each action (`forward`, `back`, `line`, `quick`, `replay`) and a `cue` that goes up when a badge should make an entrance. A rerender, resize, flip, restored position or engine result creates no action, so nothing plays.
+- `PIECE_MS` in `src/components/flight.ts` is how long a piece moves. The board library, the badge timer and the sound plan all use it. The badge timer is set right after the board's own timer, so it fires after the piece has landed.
+- The badge is an overlay above the squares, placed in shares of the board with container units. It knows nothing about pieces and takes no pointer events.
+- `src/features/sound/plan.ts` is the priority system: one physical sound (mate, promotion, check, castling, en passant, capture, move), then at most one quality sound, then at most one result, never overlapping by design. Praise for the same move is not repeated within 5 seconds.
+- `src/features/sound/manager.ts` owns one `AudioContext`, created by the first click, tap or key. Files are decoded earlier with an `OfflineAudioContext`. Sounds are placed on the audio clock ahead of the reported output delay. A new action fades out or cancels the previous plan. Failure to open a device or decode a file ends in silence.
+- Sounds are calculated by `scripts/build-sounds.mjs`: struck-wood modes, wooden bars, paper noise and moving air. The air in Brilliant follows the same curve as the flight, and its landing sits at 352 ms in the file. 34 FLAC files, under 0.9 MB, cached for good under a versioned path. FLAC keeps the start exact, which MP3 and AAC do not.
+- Settings are in `localStorage` under `plytrace:sound`, apart from the game database.
+
 ## Known deviations
 
 - Critical moments are not a separate table. They are derived from the stored key lines, which keeps one source of truth.

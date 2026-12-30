@@ -4,6 +4,10 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
 import { PIECE_NAME } from "@/domain/tactics";
 import type { Side } from "@/domain/game";
+import { sounds } from "@/features/sound/manager";
+import { useMedia } from "@/lib/use-media";
+import { BoardBadge, type Badge } from "./board-badge";
+import { PIECE_MS } from "./flight";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 
@@ -41,15 +45,18 @@ type Props = {
   lastMove?: string;
   arrows?: BoardArrow[];
   /** Omit for a board that only displays. */
-  onMove?: (uci: string) => void;
+  onMove?: (uci: string, /** The piece was let go on its square, so nothing is left to animate. */ dropped: boolean) => void;
   label?: string;
+  /** Quality of `lastMove`. Leave it out wherever it would give an answer away. */
+  badge?: Badge;
 };
 
 const selected: CSSProperties = { boxShadow: "inset 0 0 0 4px #1f7a58" };
 const target: CSSProperties = { backgroundImage: "radial-gradient(circle, rgb(20 60 45 / 0.6) 20%, transparent 22%)" };
 const moved: CSSProperties = { backgroundColor: "rgb(79 181 140 / 0.5)" };
 
-export function Board({ fen, orientation, lastMove, arrows = [], onMove, label }: Props) {
+export function Board({ fen, orientation, lastMove, arrows = [], onMove, label, badge }: Props) {
+  const still = useMedia("(prefers-reduced-motion: reduce)");
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [picked, setPicked] = useState<{ fen: string; square: string } | null>(null);
   const [promotion, setPromotion] = useState<{ from: string; to: string } | null>(null);
@@ -67,14 +74,14 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label }
     return () => watcher.disconnect();
   }, []);
 
-  const attempt = (source: string, to: string): boolean => {
+  const attempt = (source: string, to: string, dropped: boolean): boolean => {
     if (!onMove) return false;
     const options = chess.moves({ square: source as Square, verbose: true }).filter((m) => m.to === to);
     if (!options.length) return false;
     setPicked(null);
     if (options.length > 1) setPromotion({ from: source, to });
-    else onMove(options[0].lan);
-    return options.length === 1;
+    else onMove(options[0].lan, dropped);
+    return true;
   };
 
   const styles: Record<string, CSSProperties> = {};
@@ -103,25 +110,36 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label }
           allowDragOffBoard: false,
           // Lets a finger scroll the page unless it is clearly dragging a piece.
           dragActivationDistance: 6,
-          animationDurationInMs: 150,
+          animationDurationInMs: PIECE_MS,
+          showAnimations: !still,
           canDragPiece: ({ piece }) => piece.pieceType[0] === chess.turn(),
-          onPieceDrop: ({ sourceSquare, targetSquare }) => !!targetSquare && attempt(sourceSquare, targetSquare),
+          onPieceDrag: () => sounds.play([{ sound: "lift", at: 0 }]),
+          onPieceDragCancel: () => sounds.play([{ sound: "putBack", at: 0 }]),
+          onPieceDrop: ({ sourceSquare, targetSquare }) => {
+            if (!targetSquare || targetSquare === sourceSquare) sounds.play([{ sound: "putBack", at: 0 }]);
+            else if (attempt(sourceSquare, targetSquare, true)) return !isPromotion(chess, sourceSquare, targetSquare);
+            else sounds.play([{ sound: "illegal", at: 0 }]);
+            return false;
+          },
           onSquareClick: ({ square, piece }) => {
             if (!onMove) return;
-            if (from && attempt(from, square)) return;
-            setPicked(piece?.pieceType[0] === chess.turn() && square !== from ? { fen, square } : null);
+            if (from && attempt(from, square, false)) return;
+            const own = piece?.pieceType[0] === chess.turn();
+            if (from && !own) sounds.play([{ sound: "illegal", at: 0 }]);
+            setPicked(own && square !== from ? { fen, square } : null);
           },
         }}
       />
+      {badge && <BoardBadge label={badge.label} cue={badge.cue} move={lastMove} orientation={orientation} settleMs={badge.landed ? 0 : PIECE_MS} still={still} />}
       <p className="sr-only">{describeBoard(chess)}</p>
-      <Dialog open={!!promotion} onOpenChange={(open) => !open && setPromotion(null)} title="Promote the pawn to">
+      <Dialog open={!!promotion} onOpenChange={(open) => !open && (setPromotion(null), sounds.play([{ sound: "putBack", at: 0 }]))} title="Promote the pawn to">
         <div className="grid grid-cols-2 gap-2">
           {(["q", "r", "b", "n"] as const).map((p) => (
             <Button
               key={p}
               className="capitalize"
               onClick={() => {
-                if (promotion) onMove?.(promotion.from + promotion.to + p);
+                if (promotion) onMove?.(promotion.from + promotion.to + p, false);
                 setPromotion(null);
               }}
             >
@@ -133,6 +151,8 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label }
     </div>
   );
 }
+
+const isPromotion = (chess: Chess, from: string, to: string) => chess.get(from as Square)?.type === "p" && /[18]$/.test(to);
 
 function describeBoard(chess: Chess): string {
   const list = (color: Side) =>
@@ -161,6 +181,7 @@ export function MoveInput({ fen, onMove, className }: { fen: string; onMove: (uc
       setError("");
       onMove(move.lan);
     } catch {
+      if (value) sounds.play([{ sound: "illegal", at: 0 }]);
       setError(value ? `${value} is not a legal move here.` : "Type a move such as Nf3 or e2e4.");
     }
   };

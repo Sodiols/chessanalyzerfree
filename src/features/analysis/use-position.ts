@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { positionsOf, type Game } from "@/domain/game";
 
-/** A side line leaves the recorded game at `fromPly`. The recorded game itself never changes. */
+/** A side line leaves the recorded game at `fromPly`. The recorded game itself never changes, and `ply` keeps the move the person came from. */
 export type SideLine = { fromPly: number; moves: string[]; index: number };
-type State = { ply: number; line: SideLine | null };
+/**
+ * What the person just did, which decides what is heard and whether the badge makes an entrance. A new object for every action,
+ * so a rerender, a resize or an engine result never looks like one. `quick` is a held key: the board keeps up and nothing plays.
+ */
+export type Action = { kind: "none" | "forward" | "back" | "start" | "line" | "quick" | "replay"; landed?: boolean };
+/** `cue` counts the entrances. `playing` lasts until the person does anything else. */
+type State = { ply: number; line: SideLine | null; cue: number; action: Action; playing?: boolean };
 
+const leave = (s: State): State => (s.line ? { ply: s.ply, line: null, cue: s.cue, action: { kind: "back" } } : s);
+const arrive = (s: State, ply: number, action: Action = { kind: "forward" }): State => ({ ply, line: null, cue: s.cue + 1, action });
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
 
 export function usePosition(game: Game, initialPly = 0) {
   const mainFens = useMemo(() => positionsOf(game.startFen, game.moves), [game]);
   const last = game.moves.length;
-  const [state, setState] = useState<State>({ ply: clamp(initialPly, last), line: null });
-  const { ply, line } = state;
+  const [state, setState] = useState<State>({ ply: clamp(initialPly, last), line: null, cue: 0, action: { kind: "none" } });
+  const { ply, line, cue, action, playing = false } = state;
 
   const lineFens = useMemo(() => line && positionsOf(mainFens[line.fromPly], line.moves.map((uci) => ({ uci }))), [mainFens, line]);
   const fen = line && lineFens ? lineFens[line.index] : mainFens[ply];
@@ -21,39 +29,61 @@ export function usePosition(game: Game, initialPly = 0) {
     [game, ply, line],
   );
 
-  const go = useCallback((to: number) => setState({ ply: clamp(to, last), line: null }), [last]);
+  /** The position the last move was played from. */
+  const fenBefore = line && lineFens && line.index > 0 ? lineFens[line.index - 1] : mainFens[Math.max(0, (line ? line.fromPly : ply) - 1)];
+
+  const go = useCallback((to: number) => setState((s) => (clamp(to, last) === s.ply ? leave(s) : arrive(s, clamp(to, last)))), [last]);
   const step = useCallback(
-    (by: number) =>
+    (by: number, quick = false) =>
       setState((s) => {
-        if (!s.line) return { ply: clamp(s.ply + by, last), line: null };
+        if (!s.line) {
+          const ply = clamp(s.ply + by, last);
+          if (ply === s.ply) return s.playing ? { ...s, playing: false } : s;
+          if (quick) return { ply, line: null, cue: s.cue, action: { kind: "quick" } };
+          return by > 0 ? arrive(s, ply) : { ply, line: null, cue: s.cue, action: { kind: "back" } };
+        }
         const index = s.line.index + by;
         // Stepping back past the start of a side line returns to the recorded game.
-        if (index < 0) return { ply: s.line.fromPly, line: null };
-        return { ...s, line: { ...s.line, index: Math.min(index, s.line.moves.length) } };
+        if (index < 0) return { ...leave(s), ply: s.line.fromPly };
+        if (index > s.line.moves.length) return s;
+        return { ...s, line: { ...s.line, index }, action: { kind: quick ? "quick" : by > 0 ? "line" : "back" } };
       }),
     [last],
   );
   const edge = useCallback(
-    (end: boolean) => setState((s) => (s.line ? { ...s, line: { ...s.line, index: end ? s.line.moves.length : 0 } } : { ply: end ? last : 0, line: null })),
+    (end: boolean) =>
+      setState((s) => {
+        if (s.line) return { ...s, line: { ...s.line, index: end ? s.line.moves.length : 0 }, action: { kind: end ? "line" : "back" } };
+        if (s.ply === (end ? last : 0)) return s.playing ? { ...s, playing: false } : s;
+        return end ? arrive(s, last) : { ply: 0, line: null, cue: s.cue, action: { kind: "start" } };
+      }),
     [last],
   );
-  const openLine = useCallback((fromPly: number, moves: string[], index = 1) => setState({ ply: fromPly, line: { fromPly, moves, index: clamp(index, moves.length) } }), []);
-  const exitLine = useCallback(() => setState((s) => (s.line ? { ply: s.line.fromPly, line: null } : s)), []);
+  const openLine = useCallback((fromPly: number, moves: string[], index = 1) => setState((s) => ({ ply: s.ply, cue: s.cue, line: { fromPly, moves, index: clamp(index, moves.length) }, action: { kind: "line" } })), []);
+  const exitLine = useCallback(() => setState(leave), []);
+  const replay = useCallback(() => setState((s) => arrive(s, s.ply, { kind: "replay", landed: true })), []);
   const play = useCallback(
-    (uci: string) =>
+    (uci: string, landed = false) =>
       setState((s) => {
+        const action: Action = { kind: "line", landed };
         if (!s.line) {
-          if (game.moves[s.ply]?.uci === uci) return { ply: s.ply + 1, line: null };
-          return { ply: s.ply, line: { fromPly: s.ply, moves: [uci], index: 1 } };
+          if (game.moves[s.ply]?.uci === uci) return arrive(s, s.ply + 1, { kind: "forward", landed });
+          return { ply: s.ply, cue: s.cue, line: { fromPly: s.ply, moves: [uci], index: 1 }, action };
         }
         const { fromPly, moves, index } = s.line;
-        if (moves[index] === uci) return { ...s, line: { ...s.line, index: index + 1 } };
-        return { ...s, line: { fromPly, moves: [...moves.slice(0, index), uci], index: index + 1 } };
+        if (moves[index] === uci) return { ...s, line: { ...s.line, index: index + 1 }, action };
+        return { ...s, line: { fromPly, moves: [...moves.slice(0, index), uci], index: index + 1 }, action };
       }),
     [game],
   );
+  /** One move of automatic playback. It stops by itself at the end. */
+  const advance = useCallback(() => setState((s) => (!s.playing || s.ply >= last ? { ...s, playing: false } : { ...arrive(s, s.ply + 1), playing: s.ply + 1 < last })), [last]);
+  const togglePlay = useCallback(
+    () => setState((s) => (s.playing ? { ...s, playing: false } : s.ply >= last ? { ply: 0, line: null, cue: s.cue, action: { kind: "start" }, playing: last > 0 } : { ...arrive(s, s.ply + 1), playing: s.ply + 1 < last })),
+    [last],
+  );
 
-  return { ply, line, fen, lastMove, history, mainFens, last, go, step, edge, play, openLine, exitLine };
+  return { ply, line, cue, action, playing, fen, fenBefore, lastMove, history, mainFens, last, go, step, edge, play, openLine, exitLine, replay, advance, togglePlay };
 }
 export type Position = ReturnType<typeof usePosition>;
 
@@ -65,7 +95,7 @@ export function useBoardKeys(position: Pick<Position, "step" | "edge" | "exitLin
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element | null)?.closest?.(IGNORED)) return;
       const action = {
         ArrowLeft: () => position.step(-1),
-        ArrowRight: () => position.step(1),
+        ArrowRight: () => position.step(1, e.repeat),
         Home: () => position.edge(false),
         End: () => position.edge(true),
         Escape: position.exitLine,

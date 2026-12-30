@@ -12,7 +12,7 @@ test("guest imports, analyzes, retries and exports a game @core", async ({ page 
   await expect(insight.getByText("Better move here, instead of Nc3")).toBeVisible();
   await expect(insight.getByRole("heading", { name: "Best next move for Black" })).toBeVisible();
 
-  await insight.getByRole("link", { name: "Retry this position" }).click();
+  await insight.getByRole("link", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: /You are White/ })).toBeVisible();
   await expect(page.getByText(/Qxf7|Nc3|Solution/)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
@@ -121,7 +121,8 @@ test("training: check a mistake, solve it, and see it scheduled", async ({ page 
   await expect(page.getByRole("heading", { name: "Nothing is due today" })).toBeVisible();
   await expect(page.getByText("Solved on the first try")).toBeVisible();
   await page.goto("/dashboard");
-  await expect(page.getByText("Forced mates")).toBeVisible();
+  await expect(page.getByText(/Where you lose the most: Forced mates/)).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /Forced mates/ })).toBeVisible();
   await page.goto("/openings");
   await expect(page.getByRole("button", { name: "e4" })).toBeVisible();
 });

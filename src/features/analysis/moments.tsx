@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { Select } from "@/components/ui/form";
-import { explainMove, LABEL_TEXT } from "@/domain/explain";
+import { explainMove } from "@/domain/explain";
 import type { Game } from "@/domain/game";
 import { isCritical, isError, type Assessment } from "@/domain/scoring";
 import { cn } from "@/lib/utils";
-import { LABEL_TONE } from "./labels";
+import { LabelName, withoutLabel } from "./labels";
 
 type Filter = "critical" | "errors" | "missed" | "strong";
 const TESTS: Record<Filter, (a: Assessment) => boolean> = {
@@ -47,12 +47,8 @@ export function Moments({ game, assessments, fens, ply, onSelect }: { game: Game
                     {move.moveNumber}
                     {move.side === "w" ? "." : "..."} {move.san}
                   </span>{" "}
-                  {a.label && (
-                    <span className={cn("text-sm font-semibold", LABEL_TONE[a.label])}>
-                      <span aria-hidden>{LABEL_TEXT[a.label].symbol}</span> {LABEL_TEXT[a.label].name}
-                    </span>
-                  )}
-                  <span className="block text-sm text-soft">{explainMove(move, fens[a.ply - 1], a).headline}</span>
+                  {a.label && <LabelName label={a.label} className="ml-1 align-text-bottom" />}
+                  <span className="block text-sm text-soft">{withoutLabel(explainMove(move, fens[a.ply - 1], a).headline, a.label)}</span>
                 </button>
               </li>
             );

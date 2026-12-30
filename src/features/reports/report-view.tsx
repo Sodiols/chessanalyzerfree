@@ -1,11 +1,13 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/board";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { expectedWhite, formatScore } from "@/domain/evaluation";
-import { LABEL_TEXT } from "@/domain/explain";
 import { positionsOf, type Side } from "@/domain/game";
-import { LABEL_TONE } from "@/features/analysis/labels";
+import { LabelName, MoveMark, withoutLabel } from "@/features/analysis/labels";
+import { sounds } from "@/features/sound/manager";
+import { landing, pieceSound, plan, praiseOnce } from "@/features/sound/plan";
 import { cn, formatDate } from "@/lib/utils";
 import { gameSummary, moveName, timeUse, type Snapshot } from "./snapshot";
 
@@ -13,49 +15,59 @@ import { gameSummary, moveName, timeUse, type Snapshot } from "./snapshot";
 export function ReportView({ snapshot: s, heading = "h1" }: { snapshot: Snapshot; heading?: "h1" | "h2" }) {
   const Title = heading;
   const fens = useMemo(() => positionsOf(s.startFen, s.moves), [s]);
-  const [ply, setPly] = useState(s.moments[0]?.ply ?? s.moves.length);
+  const [{ ply, cue }, setView] = useState({ ply: s.moments[0]?.ply ?? s.moves.length, cue: 0 });
+  const board = useRef<HTMLDivElement>(null);
+  const [first] = useState(() => praiseOnce());
+  useEffect(() => {
+    sounds.prepare("board", "marks");
+    return sounds.cancel;
+  }, []);
+  /** Going back shows the badge at once. Any other choice lets it arrive. */
+  const show = (to: number) => {
+    if (to === ply - 1) sounds.play([{ sound: "putBack", at: landing() }]);
+    else if (to !== ply) sounds.play(plan({ piece: pieceSound(fens[to - 1], s.moves[to - 1].uci), label: first(String(to)) ? s.moves[to - 1].label : undefined, landed: false, still: landing() === 0 }));
+    setView((v) => ({ ply: to, cue: to > v.ply || to < v.ply - 1 ? v.cue + 1 : v.cue }));
+    board.current?.scrollIntoView({ block: "nearest" });
+  };
+  const accuracy = (side: Side) => s.summary?.[side].accuracy?.toFixed(1) ?? "too few moves";
   const facts = [
     ["Result", s.ending ? `${s.result}, ${s.ending}` : s.result === "*" ? "Not recorded" : s.result],
     ["Played", s.playedAt && formatDate(s.playedAt)],
     ["Opening", s.opening],
     ["Time control", s.timeControl],
+    ["Accuracy", s.summary && `${s.white} ${accuracy("w")}, ${s.black} ${accuracy("b")}`],
   ].filter((f): f is [string, string] => !!f[1]);
   const time = timeUse(s);
-  const accuracy = (side: Side) => s.summary?.[side].accuracy?.toFixed(1) ?? "Too few moves";
   return (
     <article className="print-sheet space-y-8">
       <header>
-        <Title className="text-2xl sm:text-3xl">
+        <Logo className="mb-6 hidden h-8 w-auto print:block" title="" />
+        <Title className="text-2xl sm:text-[1.75rem]">
           {s.white} – {s.black}
         </Title>
         <p className="mt-2 max-w-2xl">{gameSummary(s).join(" ")}</p>
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-sm">
+        <dl className="figures mt-5 flex flex-wrap gap-x-10 gap-y-3 text-sm">
           {facts.map(([k, v]) => (
-            <div key={k} className="contents">
+            <div key={k} className="min-w-0">
               <dt className="text-soft">{k}</dt>
-              <dd className="break-words">{v}</dd>
+              <dd className="font-medium break-words">{v}</dd>
             </div>
           ))}
-          {s.summary && (
-            <div className="contents">
-              <dt className="text-soft">Accuracy</dt>
-              <dd className="figures">
-                {s.white} {accuracy("w")}, {s.black} {accuracy("b")}
-              </dd>
-            </div>
-          )}
         </dl>
       </header>
 
-      <div className="grid gap-8 md:grid-cols-[minmax(0,22rem)_1fr] print:block">
-        <div className="print-board break-avoid">
-          <Board fen={fens[ply]} orientation="w" lastMove={s.moves[ply - 1]?.uci} label="Report position" />
-          <p className="figures mt-2 text-sm text-soft">{ply ? `After ${moveName(s, ply)}` : "Starting position"}</p>
+      <div className="grid gap-8 items-start md:grid-cols-[minmax(0,26rem)_1fr] print:block">
+        <div ref={board} className="print-board break-avoid scroll-my-4 md:sticky md:top-4">
+          <Board fen={fens[ply]} orientation="w" lastMove={s.moves[ply - 1]?.uci} badge={{ label: s.moves[ply - 1]?.label, cue }} label="Report position" />
+          <p className="mt-2 flex min-h-6 items-center gap-2" aria-live="polite">
+            <span className="figures">{ply ? `After ${moveName(s, ply)}` : "Starting position"}</span>
+            {s.moves[ply - 1]?.label && <LabelName label={s.moves[ply - 1].label!} />}
+          </p>
           <div className="no-print mt-2 flex gap-2">
-            <Button size="sm" onClick={() => setPly((p) => Math.max(0, p - 1))}>
+            <Button size="sm" disabled={ply === 0} onClick={() => show(ply - 1)}>
               Previous
             </Button>
-            <Button size="sm" onClick={() => setPly((p) => Math.min(s.moves.length, p + 1))}>
+            <Button size="sm" disabled={ply === s.moves.length} onClick={() => show(ply + 1)}>
               Next
             </Button>
           </div>
@@ -69,16 +81,12 @@ export function ReportView({ snapshot: s, heading = "h1" }: { snapshot: Snapshot
               {s.moments.map((m) => {
                 const label = s.moves[m.ply - 1].label;
                 return (
-                  <li key={m.ply} className="break-avoid border-l-2 border-line-strong pl-3">
-                    <button type="button" onClick={() => setPly(m.ply)} className="figures font-semibold underline decoration-line-strong underline-offset-4 hover:decoration-emerald">
+                  <li key={m.ply} className="break-avoid">
+                    <button type="button" onClick={() => show(m.ply)} className="figures font-semibold underline decoration-line-strong underline-offset-4 hover:decoration-emerald">
                       {moveName(s, m.ply)}
                     </button>{" "}
-                    {label && (
-                      <span className={cn("text-sm font-semibold", LABEL_TONE[label])}>
-                        <span aria-hidden>{LABEL_TEXT[label].symbol}</span> {LABEL_TEXT[label].name}
-                      </span>
-                    )}
-                    <p className="mt-0.5">{m.headline}</p>
+                    {label && <LabelName label={label} className="ml-1 align-text-bottom" />}
+                    <p className="mt-0.5">{withoutLabel(m.headline, label)}</p>
                     {m.points.length > 0 && <p className="text-soft">{m.points.join(" ")}</p>}
                     {m.better && <p className="figures mt-1 text-sm">Better: {m.better}</p>}
                     {m.reply && <p className="figures text-sm text-soft">Allowed: {m.reply}</p>}
@@ -103,10 +111,10 @@ export function ReportView({ snapshot: s, heading = "h1" }: { snapshot: Snapshot
               <span key={i}>
                 {(white || first) && <span className="text-soft">{moveName(s, i + 1).split(" ")[0]} </span>}
                 <span className="whitespace-nowrap">
-                <button type="button" onClick={() => setPly(i + 1)} className={cn("rounded-sm px-0.5 hover:bg-raised", ply === i + 1 && "bg-emerald-deep text-white")}>
+                <button type="button" onClick={() => show(i + 1)} className={cn("rounded-sm px-0.5 hover:bg-raised", ply === i + 1 && "bg-ink text-canvas hover:bg-ink")}>
                   {m.san}
                 </button>
-                {m.label && ["inaccuracy", "mistake", "blunder", "great", "brilliant"].includes(m.label) && <span className={cn("font-bold", LABEL_TONE[m.label])}>{LABEL_TEXT[m.label].symbol}</span>}
+                {m.label && ["inaccuracy", "mistake", "blunder", "great", "brilliant"].includes(m.label) && <MoveMark label={m.label} className="ml-0.5 inline-block align-[-0.15em]" />}
                 </span>
                 {m.comment && <span className="text-soft"> ({m.comment})</span>}{" "}
               </span>

@@ -46,6 +46,8 @@
   "type": "module",
   "scripts": {
     "engine:copy": "node scripts/copy-engine.mjs",
+    "brand:build": "node scripts/build-brand.mjs",
+    "sounds:build": "node scripts/build-sounds.mjs",
     "openings:build": "node scripts/build-openings.mjs",
     "predev": "npm run engine:copy",
     "dev": "next dev",
@@ -58,6 +60,7 @@
     "test:db": "vitest run tests/db",
     "test:e2e": "playwright test",
     "test:live": "vitest run --config vitest.live.config.ts",
+    "motion:record": "playwright test --config playwright.motion.config.ts && node scripts/join-demo.mjs",
     "bench:engine": "node scripts/bench-engine.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:secrets && npm run test:e2e",

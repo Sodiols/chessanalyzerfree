@@ -17,7 +17,7 @@ export function Button({ variant = "secondary", size = "md", asChild, className,
   return (
     <Tag
       {...(!asChild && { type })}
-      className={cn("inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0", VARIANTS[variant], SIZES[size], className)}
+      className={cn("inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-[color,background-color,border-color,transform] duration-100 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0", VARIANTS[variant], SIZES[size], className)}
       {...props}
     />
   );

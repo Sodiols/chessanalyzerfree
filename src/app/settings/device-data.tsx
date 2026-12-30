@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SettingsSection } from "@/components/settings-section";
 import { Dialog } from "@/components/ui/dialog";
+import { site } from "@/config/site";
 import { useTable } from "@/features/storage/provider";
 import { deleteGame, TABLES, type LocalStore } from "@/features/storage/store";
 import { download, formatDate, messageOf } from "@/lib/utils";
@@ -19,7 +21,7 @@ export function DeviceData({ store, report }: { store: LocalStore; report: Repor
 
   const exportAll = async () => {
     const data = { format: "chess-analysis-backup", version: 1, exportedAt: new Date().toISOString(), games: await store.all("games"), analyses: await store.all("analyses"), puzzles: await store.all("puzzles"), attempts: await store.all("attempts"), schedules: await store.all("schedules"), players: await store.all("players") };
-    download(`chess-analysis-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data), "application/json");
+    download(`${site.name.toLowerCase()}-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data), "application/json");
   };
   const exportPgn = async () => download("chess-games.pgn", (await store.all("games")).map((g) => g.pgn).join("\n\n") + "\n", "application/x-chess-pgn");
   const act = async (task: () => Promise<void>, message: string) => {
@@ -33,12 +35,11 @@ export function DeviceData({ store, report }: { store: LocalStore; report: Repor
   };
 
   return (
-    <section>
-      <h2 className="text-xl">Games on this device</h2>
-      <p className="mt-1 max-w-2xl text-soft">
-        {store.persistent ? `Games, analysis and training are stored in this browser${used ? `, using about ${used}` : ""}. Clearing the browser’s site data removes them.` : "This browser is not allowing storage, so games are kept only until you close this tab. Export anything you want to keep."}
-      </p>
-      <div className="mt-4 flex flex-wrap gap-2">
+    <SettingsSection
+      title="Games on this device"
+      intro={store.persistent ? `Games, analysis and training are stored in this browser${used ? `, using about ${used}` : ""}. Clearing the browser’s site data removes them.` : "This browser is not allowing storage, so games are kept only until you close this tab. Export anything you want to keep."}
+    >
+      <div className="flex flex-wrap gap-2">
         <Button disabled={!games?.length} onClick={exportPgn}>
           Export all games as PGN
         </Button>
@@ -94,6 +95,6 @@ export function DeviceData({ store, report }: { store: LocalStore; report: Repor
           <Button onClick={() => setConfirm(null)}>Keep</Button>
         </div>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

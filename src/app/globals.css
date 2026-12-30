@@ -14,7 +14,9 @@
   --color-emerald-ink: #0c1a14;
   --color-square-light: #e6d9bf;
   --color-square-dark: #6f7f8c;
+  --color-brilliant: #3fd6c6;
   --color-great: #7fb2e5;
+  --color-book: #9db9d3;
   --color-inaccuracy: #dcb44e;
   --color-mistake: #ec8f55;
   --color-blunder: #f07a72;
@@ -36,6 +38,15 @@
 
 @utility figures { font-variant-numeric: tabular-nums lining-nums; }
 
+/* Badges are placed in shares of the board, so they need no script to stay put. Always whole and inside the edge. */
+.badge-field { position: absolute; inset: 0; z-index: 30; pointer-events: none; container-type: size; }
+.badge-field > span {
+  --size: clamp(16px, 4.25cqw, 32px);
+  position: absolute; display: block; width: var(--size); height: var(--size); will-change: transform;
+  left: min((var(--column) + 0.82) * 12.5cqw - var(--size) / 2, 100cqw - var(--size));
+  top: max((var(--row) + 0.18) * 12.5cqw - var(--size) / 2, 0px);
+}
+
 /* The board is the largest square that fits both the column and the height of the window. */
 .board-fit { width: 100%; max-width: calc(100dvh - 12.5rem); min-width: 0; margin-inline: auto; }
 @media (max-width: 1023px) { .board-fit { max-width: min(100%, calc(100dvh - 12rem), 640px); } }
@@ -49,6 +60,7 @@
   .no-print { display: none !important; }
   .print-sheet, .print-sheet *:not([data-square], [data-square] *) { color: #111 !important; background: transparent !important; border-color: #bbb !important; }
   .print-sheet [data-square] { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet [data-mark], .print-sheet [data-mark] * { color: #fdf9ee !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-sheet svg rect { stroke: #555; stroke-width: 0.2; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .print-sheet .print-board { width: 9cm; margin-bottom: 0.6cm; }
   .print-sheet .break-avoid { break-inside: avoid; }

@@ -13,6 +13,9 @@ Last updated 2026-12-30. Evidence is from this machine (Windows 11, Node 24) unl
 | M06 Accounts | Done locally, no hosted project | Migrations, access rules, saving, sharing, limits and restore on PGlite, and on the real local Supabase stack in CI. |
 | M07 Statistics and openings | Done | Unit tests, and a live import of 40 Lichess games. |
 | M08 Training | Done | Generation, rejection reasons, schedule and time zone tests. Full loop in the browser. |
+| Plytrace brand | Done | One source for the logo (`src/config/brand.json`). Checked in the header, footer, home, sign-in, report, print, favicon at 16 px and social preview. |
+| Move badges | Done | All ten labels, four corners, both orientations, castling, en passant, underpromotion, cancelling mid-flight, reduced motion and hidden answers in a browser. Filmed frame by frame. |
+| Sound | Done, not checked in Safari | 34 original sounds, approved by ear by the owner. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 
@@ -31,13 +34,15 @@ First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 br
 ## Last full run
 
 - `npm run lint`, `npm run typecheck`: clean.
-- `npm test`: 167 passed, 0 skipped (15 files).
-- `npm run test:e2e`: Chromium 26 passed, Firefox 5 passed, WebKit 5 passed. Firefox and WebKit run the core subset on purpose.
-- `npm run test:cloud`: 5 passed against the stand-in, and 5 passed in CI against real Supabase.
-- `npm run test:stack`: 14 passed in CI against real Supabase.
-- Backup and restore rehearsal: passed in CI.
-- `npm run test:live`: 4 passed.
+- `npm test`: 188 passed (17 files).
+- `npm run test:e2e`: Chromium 47 passed. Firefox 8 passed. WebKit 7 passed, 1 skipped (sound, see below). Firefox and WebKit run the core subset on purpose. The groups were run separately; one Chromium test failed on an ambiguous locator, was corrected and passed when its file was run again.
+- `npm run test:cloud`: 5 passed against the stand-in. Before the redesign, 5 passed in CI against real Supabase.
+- `npm run test:stack`: 14 passed in CI against real Supabase, before the redesign. Backup and restore rehearsal: passed in CI. Neither was repeated, and no database code changed.
+- `npm run motion:record`: 26 clips. In the film the Brilliant landing follows the piece by 350 ms on desktop and 355 ms on a phone, against 352 ms by design. No clipped samples.
 - `npm run check:secrets`: clean. `npm audit --omit=dev`: 0 vulnerabilities.
+- `npm run test:live`: 4 passed before the redesign. Not repeated, because the provider code did not change.
+
+`npm run test:e2e` tests guest mode. If `.env.local` holds Supabase values, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to empty for the build and the run, or the check that account pages do not exist fails.
 
 Run the browser suites one after another. With three at once on this machine the engine tests ran out of time, and they passed when run alone.
 
@@ -48,6 +53,7 @@ Run the browser suites one after another. With three at once on this machine the
 - Vercel, including whether Chess.com accepts requests from its addresses.
 - Lichess verification against live Lichess. Only the refusal paths were tested.
 - The shared provider throttle between separate Vercel instances. The app's own throttle code and its lease were tested against real Supabase from one process.
+- Sound in Safari. Playwright's WebKit for Windows has no Web Audio. The app stays silent there without errors. FLAC and the calls used are supported by Safari, but that needs a real device.
 - Phones and tablets. Touch and small screens were emulated in Chromium.
 - Screen readers. Checked with axe, roles and keyboard only.
 
@@ -59,6 +65,7 @@ Run the browser suites one after another. With three at once on this machine the
 
 ## Next
 
-1. Create a Supabase project, apply the three migrations and set up Auth, following OPERATIONS.md. Needs the owner's approval.
-2. Create a Vercel preview and run the smoke check there. Needs the owner's approval.
-3. Compare labels with 20 or more analyzed games and adjust thresholds, raising `EVAL_VERSION`.
+1. Open the app once in Safari and on a real phone, and check the sound there.
+2. Create a Supabase project, apply the three migrations and set up Auth, following OPERATIONS.md. Needs the owner's approval.
+3. Create a Vercel preview and run the smoke check there. Needs the owner's approval.
+4. Compare labels with 20 or more analyzed games and adjust thresholds, raising `EVAL_VERSION`.

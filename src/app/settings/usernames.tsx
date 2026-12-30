@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { SettingsSection } from "@/components/settings-section";
 import { Field, Select } from "@/components/ui/form";
 import { browserClient } from "@/features/accounts/browser-client";
 import { linkPlayer, mergePlayers, syncPlayer, unlinkPlayer } from "@/features/accounts/players";
@@ -56,11 +57,9 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
   };
 
   return (
-    <section>
-      <h2 className="text-xl">Your usernames</h2>
-      <p className="mt-1 max-w-2xl text-soft">Save your public Chess.com or Lichess names so the app knows which side is you. No password is needed, and none is ever asked for.</p>
+    <SettingsSection title="Your usernames" intro="Save your public Chess.com or Lichess names so the app knows which side is you. No password is needed, and none is ever asked for.">
       {!!players?.length && (
-        <ul className="mt-4 divide-y divide-line border-y border-line">
+        <ul className="mb-4 divide-y divide-line border-b border-line">
           {players.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1 basis-52">
@@ -87,10 +86,10 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
           ))}
         </ul>
       )}
-      <p aria-live="polite" className="figures mt-3 text-sm text-soft empty:hidden">
+      <p aria-live="polite" className="figures mb-3 text-sm text-soft empty:hidden">
         {busy && `${busy}…`}
       </p>
-      <form onSubmit={add} noValidate className="mt-4 grid max-w-xl items-start gap-3 sm:grid-cols-[9rem_1fr_auto]">
+      <form onSubmit={add} noValidate className="grid max-w-xl items-start gap-3 sm:grid-cols-[9rem_1fr_auto]">
         <Select label="Site" value={provider} onChange={(e) => setProvider(e.target.value as typeof provider)}>
           <option value="lichess">Lichess</option>
           <option value="chesscom">Chess.com</option>
@@ -100,6 +99,6 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
           Save username
         </Button>
       </form>
-    </section>
+    </SettingsSection>
   );
 }

@@ -15,8 +15,8 @@ export function Notice({ tone = "info", children, action, className }: { tone?: 
 
 export function EmptyState({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="max-w-xl py-10">
-      <h1 className="text-xl">{title}</h1>
+    <div className="max-w-xl py-14">
+      <h1 className="text-2xl">{title}</h1>
       <p className="mt-2 text-soft">{children}</p>
       {action && <div className="mt-5 flex flex-wrap gap-3">{action}</div>}
     </div>
@@ -43,7 +43,7 @@ export function PageHeader({ title, children, action }: { title: string; childre
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 pt-8 pb-6">
       <div className="max-w-2xl">
-        <h1 className="text-2xl sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl sm:text-[1.75rem]">{title}</h1>
         {children && <p className="mt-2 text-soft">{children}</p>}
       </div>
       {action}

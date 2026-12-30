@@ -1,0 +1,176 @@
+{
+  "directory": "/sounds/v1",
+  "sounds": {
+    "move": {
+      "category": "board",
+      "ms": 377,
+      "impact": 0
+    },
+    "capture": {
+      "category": "board",
+      "ms": 499,
+      "impact": 0
+    },
+    "castle": {
+      "category": "board",
+      "ms": 486,
+      "impact": 0
+    },
+    "check": {
+      "category": "board",
+      "ms": 750,
+      "impact": 0
+    },
+    "mate": {
+      "category": "board",
+      "ms": 1900,
+      "impact": 0
+    },
+    "enPassant": {
+      "category": "board",
+      "ms": 441,
+      "impact": 0
+    },
+    "promote": {
+      "category": "board",
+      "ms": 1000,
+      "impact": 0
+    },
+    "illegal": {
+      "category": "board",
+      "ms": 300,
+      "impact": 0
+    },
+    "lift": {
+      "category": "board",
+      "ms": 160,
+      "impact": 0
+    },
+    "putBack": {
+      "category": "board",
+      "ms": 300,
+      "impact": 0
+    },
+    "victory": {
+      "category": "results",
+      "ms": 2300,
+      "impact": 0
+    },
+    "defeat": {
+      "category": "results",
+      "ms": 2200,
+      "impact": 0
+    },
+    "draw": {
+      "category": "results",
+      "ms": 1700,
+      "impact": 0
+    },
+    "stalemate": {
+      "category": "results",
+      "ms": 1500,
+      "impact": 0
+    },
+    "resignation": {
+      "category": "results",
+      "ms": 789,
+      "impact": 0
+    },
+    "timeout": {
+      "category": "results",
+      "ms": 948,
+      "impact": 0
+    },
+    "start": {
+      "category": "results",
+      "ms": 1000,
+      "impact": 0
+    },
+    "complete": {
+      "category": "results",
+      "ms": 1600,
+      "impact": 0
+    },
+    "book": {
+      "category": "marks",
+      "ms": 326,
+      "impact": 0
+    },
+    "brilliant": {
+      "category": "marks",
+      "ms": 1450,
+      "impact": 352,
+      "gain": 1.6
+    },
+    "great": {
+      "category": "marks",
+      "ms": 800,
+      "impact": 75
+    },
+    "best": {
+      "category": "marks",
+      "ms": 600,
+      "impact": 0
+    },
+    "excellent": {
+      "category": "marks",
+      "ms": 550,
+      "impact": 0
+    },
+    "good": {
+      "category": "marks",
+      "ms": 400,
+      "impact": 0
+    },
+    "inaccuracy": {
+      "category": "marks",
+      "ms": 600,
+      "impact": 0
+    },
+    "mistake": {
+      "category": "marks",
+      "ms": 750,
+      "impact": 0
+    },
+    "blunder": {
+      "category": "marks",
+      "ms": 950,
+      "impact": 0
+    },
+    "missed": {
+      "category": "marks",
+      "ms": 850,
+      "impact": 0
+    },
+    "correct": {
+      "category": "training",
+      "ms": 700,
+      "impact": 0
+    },
+    "incorrect": {
+      "category": "training",
+      "ms": 500,
+      "impact": 0
+    },
+    "solved": {
+      "category": "training",
+      "ms": 1400,
+      "impact": 0
+    },
+    "session": {
+      "category": "training",
+      "ms": 2200,
+      "impact": 0
+    },
+    "hint": {
+      "category": "training",
+      "ms": 800,
+      "impact": 0
+    },
+    "retry": {
+      "category": "training",
+      "ms": 1500,
+      "impact": 0
+    }
+  }
+}

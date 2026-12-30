@@ -56,7 +56,7 @@ function Section({ title, sample, children }: { title: string; sample?: string; 
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-xl">{title}</h2>
+        <h2 className="text-lg">{title}</h2>
         {sample && <p className="figures text-sm text-soft">{sample}</p>}
       </div>
       {children}
@@ -78,7 +78,18 @@ function Stats({ games }: { games: OwnGame[] }) {
   const accuracyPoints = accurate.map((g, i) => ({ index: i, value: g.accuracy!, label: formatDate(g.game.playedAt), detail: `${g.game.white.name} – ${g.game.black.name}` }));
   const recent = accurate.slice(-10);
   return (
-    <div className="mt-10 space-y-14">
+    <div className="mt-8 space-y-12">
+      {errors.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md bg-panel px-4 py-3">
+          <p className="figures min-w-0 flex-1 basis-72">
+            Where you lose the most: <span className="font-semibold">{THEME_TEXT[errors[0].theme].name}</span>, {errors[0].cost.toFixed(1)} points in {plural(errors[0].count, "error")}.
+          </p>
+          <Button asChild variant="primary" size="sm">
+            <Link href="/training">Train on your mistakes</Link>
+          </Button>
+        </div>
+      )}
+      <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
       <Section title="Results" sample={plural(r.total, "finished game")}>
         {r.total === 0 ? (
           <p className="text-soft">These games have no recorded result.</p>
@@ -114,6 +125,7 @@ function Stats({ games }: { games: OwnGame[] }) {
           </>
         )}
       </Section>
+      </div>
 
       <Ratings games={games} />
 

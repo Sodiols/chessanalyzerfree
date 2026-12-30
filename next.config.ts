@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import engine from "./src/config/engine.json";
+import sounds from "./src/config/sounds.json";
 
 const common = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -26,6 +27,8 @@ const config: NextConfig = {
         { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
       ],
     },
+    // Versioned path as well: a changed sound goes into a new folder.
+    { source: `${sounds.directory}/:file*`, headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
   ],
 };
 export default config;

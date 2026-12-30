@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Board } from "@/components/board";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Loading, PageHeader } from "@/components/ui/state";
 import { formatLine, positionKey, positionsOf, START_FEN, type Side } from "@/domain/game";
 import { buildRepertoire, openingStats, REPERTOIRE_PLIES } from "@/features/openings/repertoire";
+import { sounds } from "@/features/sound/manager";
+import { landing, pieceSound } from "@/features/sound/plan";
 import { useOwnGames } from "@/features/statistics/use-own-games";
 import { cn, percent } from "@/lib/utils";
 
@@ -15,6 +17,10 @@ export function Openings() {
   const [path, setPath] = useState<string[]>([]);
   const book = useMemo(() => buildRepertoire(own ?? [], side), [own, side]);
   const stats = useMemo(() => openingStats((own ?? []).filter((g) => g.side === side)), [own, side]);
+  useEffect(() => {
+    sounds.prepare("board");
+    return sounds.cancel;
+  }, []);
   if (!games || !own) return <Loading />;
   if (!own.length) {
     return (
@@ -26,13 +32,20 @@ export function Openings() {
   const fen = positionsOf(START_FEN, path.map((uci) => ({ uci }))).at(-1)!;
   const node = book.get(positionKey(fen));
   const count = own.filter((g) => g.side === side).length;
-  const play = (uci: string) => setPath([...path, uci]);
+  const play = (uci: string, dropped = false) => {
+    sounds.play([{ sound: pieceSound(fen, uci) ?? "move", at: landing(dropped) }]);
+    setPath([...path, uci]);
+  };
+  const back = (to: string[]) => {
+    sounds.play([{ sound: "putBack", at: landing() }]);
+    setPath(to);
+  };
   return (
     <>
       <PageHeader title="Openings">What you play, taken only from your own games. Different move orders that reach the same position are counted together.</PageHeader>
-      <div role="group" aria-label="Color" className="mb-6 inline-flex rounded-md border border-line-strong">
+      <div role="group" aria-label="Color" className="mb-6 flex gap-1 border-b border-line">
         {(["w", "b"] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={side === s} onClick={() => (setSide(s), setPath([]))} className={cn("h-10 px-4 first:rounded-l-[4px] last:rounded-r-[4px]", side === s ? "bg-emerald-deep font-semibold text-white" : "text-soft hover:text-ink")}>
+          <button key={s} type="button" aria-pressed={side === s} onClick={() => (setSide(s), setPath([]))} className={cn("-mb-px h-10 border-b-2 px-3 text-sm", side === s ? "border-emerald font-semibold" : "border-transparent text-soft hover:text-ink")}>
             As {s === "w" ? "White" : "Black"}
           </button>
         ))}
@@ -41,14 +54,14 @@ export function Openings() {
         <p className="text-soft">You have no games as {side === "w" ? "White" : "Black"} yet.</p>
       ) : (
         <>
-          <div className="grid items-start gap-8 md:grid-cols-[minmax(0,24rem)_1fr]">
+          <div className="grid items-start gap-8 md:grid-cols-[minmax(0,27rem)_1fr]">
             <div>
-              <Board fen={fen} orientation={side} lastMove={path.at(-1)} onMove={(uci) => node?.moves.some((m) => m.uci === uci) && play(uci)} label="Repertoire position" />
+              <Board fen={fen} orientation={side} lastMove={path.at(-1)} onMove={(uci, dropped) => (node?.moves.some((m) => m.uci === uci) ? play(uci, dropped) : sounds.play([{ sound: "putBack", at: 0 }]))} label="Repertoire position" />
               <div className="mt-2 flex gap-2">
-                <Button size="sm" disabled={!path.length} onClick={() => setPath(path.slice(0, -1))}>
+                <Button size="sm" disabled={!path.length} onClick={() => back(path.slice(0, -1))}>
                   Back one move
                 </Button>
-                <Button size="sm" variant="quiet" disabled={!path.length} onClick={() => setPath([])}>
+                <Button size="sm" variant="quiet" disabled={!path.length} onClick={() => back([])}>
                   Start again
                 </Button>
               </div>

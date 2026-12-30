@@ -1,5 +1,5 @@
 "use client";
-import { RotateCcw, Search, Square } from "lucide-react";
+import { RotateCcw, Search, Square, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,56 +10,94 @@ import { isError } from "@/domain/scoring";
 import { cn, messageOf } from "@/lib/utils";
 import { evalAt, type GameAnalysis } from "./analyze-game";
 import { EngineAborted } from "./engine/types";
-import { LABEL_TONE } from "./labels";
+import { LABEL_LOOK, MoveMark, withoutLabel } from "./labels";
 import type { GetEngine } from "./use-game-analysis";
 import type { Position } from "./use-position";
 
 const CONFIDENCE = { verified: "Confirmed by a second, deeper search", single: "From one search", limited: "Search ended early, so treat this as approximate", none: "Not evaluated" };
+type Props = { game: Game; analysis: GameAnalysis | null; position: Position };
 
-/** What happened on the selected move, looking back from the position before it. */
-export function MoveInsight({ game, analysis, position }: { game: Game; analysis: GameAnalysis | null; position: Position }) {
+/** The move on the board in one glance: which one, how good, and what it did. The height is fixed so stepping never moves the page. */
+export function Verdict({ game, analysis, position }: Props) {
   const { ply, line } = position;
   const move = game.moves[ply - 1];
   const a = analysis?.assessments[ply - 1];
-  if (line) return null;
-  if (!move) return <p className="text-soft">This is the starting position. Step through the moves with the arrow keys or the buttons under the board.</p>;
-  if (!a) return <p className="text-soft">Analyze the game to see how {move.san} compares with the alternatives.</p>;
-  const fenBefore = position.mainFens[ply - 1];
-  const e = explainMove(move, fenBefore, a);
+  if (line) return <SideLine position={position} />;
+  const label = a?.label;
   return (
-    <section aria-label="The move played" className="space-y-3">
-      <div>
-        <h2 className="flex flex-wrap items-baseline gap-x-2 text-base">
-          <span className="figures">
-            {move.moveNumber}
-            {move.side === "w" ? "." : "..."} {move.san}
-          </span>
-          {a.label && (
-            <span className={cn("text-sm font-semibold", LABEL_TONE[a.label])}>
-              <span aria-hidden>{LABEL_TEXT[a.label].symbol}</span> {LABEL_TEXT[a.label].name}
-            </span>
-          )}
-          {a.missedOpportunity && <span className="text-sm text-soft">Missed opportunity</span>}
-        </h2>
-        <p className="mt-1">{e.headline}</p>
-        {e.points.length > 0 && (
-          <ul className="mt-1.5 space-y-1 text-soft">
-            {e.points.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {e.better && <LineRow title={`Better move here, instead of ${move.san}`} text={e.better.text} action={`Show ${e.better.san} on the board`} onOpen={() => position.openLine(ply - 1, e.better!.line)} />}
-      {e.reply && a.loss! > 0.05 && <LineRow title="What it allowed" text={e.reply.text} action={`Show the reply ${e.reply.san} on the board`} onOpen={() => position.openLine(ply - 1, e.reply!.line, 2)} />}
-      {isError(a) && (
-        <Button asChild>
-          <Link href={`/training/retry?game=${encodeURIComponent(game.id)}&ply=${ply}`}>
-            <RotateCcw aria-hidden /> Retry this position
-          </Link>
-        </Button>
+    <section aria-label="The move played" aria-live="polite" className="flex min-h-19 items-start gap-3">
+      {label && (
+        <button type="button" onClick={position.replay} title="Play the badge again" aria-label={`Play the ${LABEL_TEXT[label].name} badge again`} className="-m-1 shrink-0 rounded-full p-1">
+          <MoveMark label={label} className="size-9" />
+        </button>
       )}
+      <div className="min-w-0">
+        <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg">
+          <span className="figures">{move ? `${move.moveNumber}${move.side === "w" ? "." : "..."} ${move.san}` : "Starting position"}</span>
+          {label && <span className={cn("text-base", LABEL_LOOK[label].tone)}>{LABEL_TEXT[label].name}</span>}
+        </h2>
+        <p className={cn("line-clamp-2", !a && "text-soft")}>
+          {!move ? "Step forward to replay the game, with the arrow keys or the buttons under the board." : a ? withoutLabel(explainMove(move, position.mainFens[ply - 1], a).headline, label) : `Analyze the game to see how ${move.san} compares with the alternatives.`}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function SideLine({ position }: { position: Position }) {
+  const line = position.line!;
+  const sans = lineToSan(position.mainFens[line.fromPly], line.moves);
+  return (
+    <div role="status" className="min-h-19 border-l-2 border-emerald pl-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="min-w-0 flex-1 basis-48 text-sm font-medium">You are exploring a side line. The recorded game is unchanged.</p>
+        <Button size="sm" onClick={position.exitLine}>
+          <Undo2 aria-hidden /> Back to the game
+        </Button>
+      </div>
+      <p className="figures mt-1 flex flex-wrap gap-x-1">
+        {sans.map((san, i) => (
+          <button key={i} type="button" onClick={() => position.openLine(line.fromPly, line.moves, i + 1)} className={cn("rounded-sm px-1 hover:bg-raised", i + 1 === line.index && "bg-ink text-canvas hover:bg-ink")}>
+            {san}
+          </button>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+/** What could have happened instead. It looks back from the position before the move, never at what to play next. */
+export function MoveInsight({ game, analysis, position }: Props) {
+  const { ply, line } = position;
+  const move = game.moves[ply - 1];
+  const a = analysis?.assessments[ply - 1];
+  if (line || !move || !a) return null;
+  const e = explainMove(move, position.mainFens[ply - 1], a);
+  const better = e.better && (() => position.openLine(ply - 1, e.better!.line));
+  const also = [a.missedOpportunity && "missed opportunity", a.missedMate && "missed forced mate"].filter(Boolean).join(", ");
+  return (
+    <section aria-label="Why" className="space-y-3">
+      {isError(a) && (
+        <div className="flex flex-wrap gap-2">
+          {better && <Button onClick={better}>Show better move</Button>}
+          <Button asChild>
+            <Link href={`/training/retry?game=${encodeURIComponent(game.id)}&ply=${ply}`}>
+              <RotateCcw aria-hidden /> Try again
+            </Link>
+          </Button>
+        </div>
+      )}
+      {e.points.length > 0 && (
+        <ul className="space-y-1">
+          {e.points.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {better && <LineRow title={`Better move here, instead of ${move.san}`} text={e.better!.text} action={`Show ${e.better!.san} on the board`} onOpen={better} />}
+      {e.reply && a.loss! > 0.05 && <LineRow title="What it allowed" text={e.reply.text} action={`Show the reply ${e.reply.san} on the board`} onOpen={() => position.openLine(ply - 1, e.reply!.line, 2)} />}
       <p className="text-sm text-soft">
+        {also && `Also a ${also}. `}
         {CONFIDENCE[a.confidence]}
         {a.best && `, depth ${a.best.depth}`}.
       </p>
@@ -69,7 +107,7 @@ export function MoveInsight({ game, analysis, position }: { game: Game; analysis
 
 function LineRow({ title, text, action, onOpen }: { title: string; text: string; action: string; onOpen: () => void }) {
   return (
-    <div className="border-l-2 border-line-strong pl-3">
+    <div>
       <h3 className="text-sm font-medium text-soft">{title}</h3>
       <button type="button" onClick={onOpen} className="figures mt-0.5 text-left underline decoration-line-strong underline-offset-4 hover:decoration-emerald">
         {text}

@@ -6,7 +6,7 @@ import { readableComment } from "@/domain/pgn";
 import type { Assessment } from "@/domain/scoring";
 import { cn } from "@/lib/utils";
 import { evalAt, type GameAnalysis } from "./analyze-game";
-import { LABEL_TONE } from "./labels";
+import { LABEL_LOOK, MoveMark } from "./labels";
 
 type Props = { game: Game; analysis: GameAnalysis | null; ply: number; onSelect: (ply: number) => void; className?: string };
 
@@ -31,7 +31,7 @@ export function MoveList({ game, analysis, ply, onSelect, className }: Props) {
     rows.at(-1)![move.side] = move;
   }
   return (
-    <ol ref={list} aria-label="Moves" className={cn("figures overflow-y-auto overscroll-contain", className)} tabIndex={-1}>
+    <ol ref={list} aria-label="Moves" className={cn("figures overflow-y-auto overscroll-contain [scrollbar-width:thin]", className)} tabIndex={-1}>
       {rows.map((row) => {
         const comments = [row.w, row.b].flatMap((m) => (readableComment(m?.comment) ? [`${m!.san}: ${readableComment(m!.comment)}`] : []));
         return (
@@ -51,25 +51,22 @@ export function MoveList({ game, analysis, ply, onSelect, className }: Props) {
 
 function Cell({ move, assessment: a, analysis, active, onSelect }: { move: GameMove; assessment?: Assessment; analysis: GameAnalysis | null; active: boolean; onSelect: (ply: number) => void }) {
   const label = a?.label;
-  const quiet = label === "good" || label === "excellent" || label === "book" || label === "best" || label === "forced";
+  // Ordinary moves stay plain so the turning points stand out. The selected move always shows the badge that is on the board.
+  const quiet = !active && (label === "good" || label === "excellent" || label === "book" || label === "best" || label === "forced");
   const value = evalAt(analysis, move.ply);
   return (
     <button
       type="button"
       aria-current={active ? "step" : undefined}
       onClick={() => onSelect(move.ply)}
-      className={cn("relative flex h-9 min-w-0 items-center gap-1.5 px-2 text-left hover:bg-raised", active && "bg-emerald-deep text-white hover:bg-emerald-deep")}
+      className={cn("relative flex h-9 min-w-0 items-center gap-1.5 px-2 text-left hover:bg-raised", active && "bg-ink text-canvas hover:bg-ink")}
     >
       <span className="font-medium">{move.san}</span>
-      {label && !quiet && (
-        <span aria-hidden className={cn("font-bold", active ? "text-white" : LABEL_TONE[label])}>
-          {LABEL_TEXT[label].symbol}
-        </span>
-      )}
+      {label && !quiet && <MoveMark label={label} className="size-4.5" />}
       {label && <span className="sr-only">{LABEL_TEXT[label].name}</span>}
-      {value && <span className={cn("ml-auto text-xs", active ? "text-white" : "text-soft")}>{shortPosition(value)}</span>}
+      {value && <span className={cn("ml-auto text-xs", !active && "text-soft")}>{shortPosition(value)}</span>}
       {!!a?.loss && a.loss > 0.01 && (
-        <span aria-hidden className={cn("absolute bottom-0 left-2 h-0.5", label && !active ? LABEL_TONE[label] : "text-white")} style={{ width: `calc((100% - 1rem) * ${Math.min(1, a.loss * 2)})`, background: "currentColor" }} />
+        <span aria-hidden className="absolute bottom-0 left-2 h-0.5" style={{ width: `calc((100% - 1rem) * ${Math.min(1, a.loss * 2)})`, background: label ? LABEL_LOOK[label].fill : "var(--color-line-strong)" }} />
       )}
     </button>
   );

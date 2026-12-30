@@ -6,6 +6,7 @@ import { Account } from "@/features/accounts/account-panel";
 import { useSession } from "@/features/accounts/session";
 import { useStore } from "@/features/storage/provider";
 import { DeviceData } from "./device-data";
+import { Sound } from "./sound";
 import { Usernames } from "./usernames";
 
 export function Settings({ canVerifyLichess }: { canVerifyLichess: boolean }) {
@@ -27,9 +28,10 @@ export function Settings({ canVerifyLichess }: { canVerifyLichess: boolean }) {
           </Notice>
         )}
       </div>
-      <div className="space-y-12">
+      <div className="divide-y divide-line border-t border-line [&>section]:py-8">
         <Usernames store={store} report={report} canVerifyLichess={canVerifyLichess && session.status === "signed-in"} />
         <Account store={store} report={report} />
+        <Sound />
         <DeviceData store={store} report={report} />
       </div>
     </>

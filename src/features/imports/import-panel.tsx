@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Game } from "@/domain/game";
 import { looksLikeLink, parseGameLink, type GameLink } from "@/domain/links";
 import { PGN_LIMITS } from "@/domain/pgn";
+import { sounds } from "@/features/sound/manager";
 import { useStore } from "@/features/storage/provider";
 import { cn, formatDate, messageOf } from "@/lib/utils";
 import { fromPgnChoice, fromProvider, importApi, readPgn, type PgnChoice } from "./client";
@@ -32,7 +33,10 @@ export function ImportPanel({ onDone, className }: { onDone?: () => void; classN
   const [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    sounds.prepare("start");
+    return () => request.current?.abort();
+  }, []);
 
   /** Runs one import. The game already open is untouched unless this succeeds. */
   const run = async (label: string, task: (signal: AbortSignal) => Promise<void>) => {
@@ -53,6 +57,7 @@ export function ImportPanel({ onDone, className }: { onDone?: () => void; classN
     if (!store) return;
     if (game.completion === "unconfirmed" && (await store.get("games", game.id))?.completion !== "study") return setStep({ name: "confirm", game });
     const saved = await saveGame(store, game);
+    sounds.opening = true;
     router.push(`/analyzer?game=${encodeURIComponent(saved.id)}${view}`);
     onDone?.();
   };

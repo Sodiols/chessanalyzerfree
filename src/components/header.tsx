@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cloudEnabled } from "@/config/env";
-import { site } from "@/config/site";
 import { useSession } from "@/features/accounts/session";
 import { useOnline } from "@/lib/use-media";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
+import { Logo } from "./logo";
 
 const LINKS = [
   ["/analyzer", "Analyzer"],
@@ -25,11 +25,11 @@ export function Header() {
   const session = useSession();
   const online = useOnline();
   const [open, setOpen] = useState(false);
-  const links = (className: string) =>
+  const links = (className: string, current: string) =>
     LINKS.map(([href, label]) => {
       const active = path === href || path.startsWith(`${href}/`);
       return (
-        <Link key={href} href={href} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={cn("rounded-sm text-soft hover:text-ink", active && "font-semibold text-ink", className)}>
+        <Link key={href} href={href} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={cn("rounded-sm text-soft hover:text-ink", className, active && current)}>
           {label}
         </Link>
       );
@@ -37,11 +37,12 @@ export function Header() {
   return (
     <header className="no-print border-b border-line">
       <div className="mx-auto flex h-14 max-w-[100rem] items-center gap-6 px-4 lg:px-6">
-        <Link href="/" className="font-bold whitespace-nowrap" style={{ fontStretch: "118%" }}>
-          {site.name}
+        <Link href="/" className="rounded-sm">
+          <Logo className="h-6 w-auto md:h-7" />
         </Link>
-        <nav aria-label="Main" className="hidden gap-5 text-sm md:flex">
-          {links("py-1")}
+        <nav aria-label="Main" className="hidden gap-5 self-stretch text-sm md:flex">
+          {/* The mark for "you are here" is the same everywhere: an emerald line on the nearest edge. */}
+          {links("-mb-px flex items-center border-b-2 border-transparent pt-0.5", "border-emerald font-medium text-ink")}
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
           {!online && <span role="status" className="text-inaccuracy">Offline</span>}
@@ -63,7 +64,7 @@ export function Header() {
       </div>
       <Dialog open={open} onOpenChange={setOpen} title="Menu">
         <nav aria-label="Menu" className="flex flex-col">
-          {links("border-b border-line/60 py-3 text-lg")}
+          {links("border-b border-line/60 py-3 text-lg", "font-semibold text-ink")}
         </nav>
       </Dialog>
     </header>
