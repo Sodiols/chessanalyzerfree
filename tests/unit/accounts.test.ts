@@ -40,6 +40,7 @@ describe("cloud sync", () => {
   it("explains a full account and an ended session", async () => {
     const game = await saveGame(store, await load(FOOLS_MATE));
     await expect(pushGame(client(async () => ({ error: { message: "game_quota_reached" } })), store, game.id)).rejects.toThrow(/1,000/);
+    await expect(pushGame(client(async () => ({ error: { message: "storage_quota_reached" } })), store, game.id)).rejects.toThrow(/storage limit/);
     await expect(pushGame(client(async () => ({ error: { message: "x", code: "42501" } })), store, game.id)).rejects.toThrow(/Sign in again/);
   });
 

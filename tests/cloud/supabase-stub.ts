@@ -14,7 +14,6 @@ const users = new Map<string, User>();
 const links = new Map<string, { email: string; type: string }>();
 const refresh = new Map<string, string>();
 let lastLink = "";
-let down = false;
 
 const secret = randomBytes(32);
 const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
@@ -39,7 +38,6 @@ type Reply = { status: number; body?: unknown; headers?: Record<string, string> 
 async function handle(request: IncomingMessage, url: URL, body: Record<string, string>): Promise<Reply> {
   const path = url.pathname;
   if (path === "/test/link") return { status: 200, body: { token_hash: lastLink } };
-  if (path === "/test/down") return (down = url.searchParams.get("on") === "1"), { status: 200, body: {} };
 
   if (path.startsWith("/auth/v1/")) {
     const mail = (email: string, type: string) => links.set((lastLink = randomBytes(16).toString("hex")), { email, type });
@@ -81,7 +79,6 @@ async function handle(request: IncomingMessage, url: URL, body: Record<string, s
   }
 
   if (path.startsWith("/rest/v1/")) {
-    if (down) return { status: 503, body: { message: "paused" } };
     const who = userOf(request)?.id ?? "anon";
     const q = url.searchParams;
     const sql = <T extends object>(text: string, args: unknown[] = []) => as(db, who, async (tx) => (await tx.query<T>(text, args)).rows);

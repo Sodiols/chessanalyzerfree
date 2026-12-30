@@ -106,6 +106,25 @@ describe("saving", () => {
     expect((await db.query("select 1 from public.games where owner = $1", [C])).rows).toHaveLength(0);
   });
 
+  it("limits the total size, shares, attempts and usernames of one account", async () => {
+    const F = randomUUID();
+    await db.query("insert into auth.users values ($1, 'f@example.test')", [F]);
+    // Random text hardly compresses, so 200 games of 180,000 characters are far over 25 MB.
+    const fill = (n: number, from: number) => as(db, F, (tx) => tx.query("insert into public.games (local_id, source, white, black, result, completion, pgn) select 'pgn:' || i, 'pgn', 'a', 'b', '*', 'study', (select string_agg(gen_random_uuid()::text, '') from generate_series(1, 5000) where i > 0) from generate_series($1::int, $2::int) i", [from, from + n - 1]));
+    await fill(100, 1);
+    await expect(fill(100, 1000)).rejects.toThrow(/storage_quota_reached/);
+    expect((await as(db, F, (tx) => tx.query("select 1 from public.games"))).rows).toHaveLength(100);
+
+    const game = await save(F, payload("pgn:1"));
+    await expect(as(db, F, (tx) => tx.query("insert into public.shares (game_id, token_digest, snapshot) select $1, encode(sha256(i::text::bytea), 'hex'), '{}' from generate_series(1, 201) i", [game]))).rejects.toThrow(/storage_quota_reached/);
+    await expect(as(db, F, (tx) => tx.query("insert into public.players (provider, username) select 'lichess', 'user' || i from generate_series(1, 21) i"))).rejects.toThrow(/storage_quota_reached/);
+    await expect(as(db, F, (tx) => tx.query("insert into public.attempts (id, puzzle_id, at, outcome, hints, tries) select i::text, 'pgn:1:3', now(), 'failed', 0, 1 from generate_series(1, 20001) i"))).rejects.toThrow(/storage_quota_reached/);
+    // Other accounts are not affected, and the limits cannot be called or switched off by a client.
+    await expect(save(B, payload("pgn:other"))).resolves.toBeTruthy();
+    await expect(as(db, F, (tx) => tx.query("alter table public.games disable trigger account_limits"))).rejects.toThrow(/must be owner/);
+    await as(db, F, (tx) => tx.query("select public.delete_own_account()"));
+  });
+
   it("needs a signed-in user", async () => {
     await expect(save("anon", payload())).rejects.toThrow(/permission denied/);
   });

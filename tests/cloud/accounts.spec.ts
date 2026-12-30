@@ -2,10 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { FOOLS_MATE } from "../fixtures/games";
 import { analyze, expect, MISSED, moves, paste, test } from "../e2e/support";
 import type { Page } from "@playwright/test";
+import { emailedLink, setCloudDown, SUPABASE } from "./backend";
 
-const STUB = "http://127.0.0.1:54399";
 const PASSWORD = "local-test-only-1";
-const linkToken = async (page: Page) => ((await (await page.request.get(`${STUB}/test/link`)).json()) as { token_hash: string }).token_hash;
 
 async function register(page: Page, email: string) {
   await page.goto("/signup");
@@ -13,7 +12,7 @@ async function register(page: Page, email: string) {
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await page.goto(`/auth/confirm?token_hash=${await linkToken(page)}&type=signup&next=/settings`);
+  await page.goto(await emailedLink(page, email, "signup"));
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
 }
 async function login(page: Page, email: string, password = PASSWORD) {
@@ -46,10 +45,10 @@ test("an account from sign-up to deletion", async ({ page, browser }) => {
   await expect(moves(page)).toBeVisible();
   await page.goto("/settings");
   await expect(page.getByText(/1 game has changes that are only on this device/)).toBeVisible();
-  await page.request.get(`${STUB}/test/down?on=1`);
+  await setCloudDown(page, true);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText(/The cloud could not be reached. Your work is still on this device/).first()).toBeVisible({ timeout: 30_000 });
-  await page.request.get(`${STUB}/test/down?on=0`);
+  await setCloudDown(page, false);
   await page.getByRole("button", { name: "Try saving again" }).click();
   await expect(page.getByText("1 game was saved to your account.")).toBeVisible();
 
@@ -119,7 +118,7 @@ test("password recovery, spent links and unsafe redirects", async ({ page }) => 
   await page.getByLabel("Email").fill("cy@example.test");
   await page.getByRole("button", { name: "Send link" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  const recovery = `/auth/confirm?token_hash=${await linkToken(page)}&type=recovery&next=${encodeURIComponent("//evil.example")}`;
+  const recovery = await emailedLink(page, "cy@example.test", "recovery");
   await page.goto(recovery);
   await expect(page).toHaveURL(/3200\/update-password$/);
   await page.getByLabel("New password").fill("another-local-2");
@@ -127,10 +126,20 @@ test("password recovery, spent links and unsafe redirects", async ({ page }) => 
   await expect(page.getByText("Signed in as cy@example.test")).toBeVisible();
   await page.goto(recovery);
   await expect(page.getByText("That email link has expired or was already used.")).toBeVisible();
+
+  // A tampered confirmation link still lands inside the app.
+  await page.context().clearCookies();
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill("dee@example.test");
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await page.goto((await emailedLink(page, "dee@example.test", "signup")).replace(/next=[^&]*/, "next=%2F%2Fevil.example"));
+  await expect(page).toHaveURL(/^http:\/\/localhost:3200\/dashboard$/);
 });
 
 test("the guest app works while the cloud is down", async ({ page }) => {
-  await page.route(`${STUB}/**`, (r) => r.abort());
+  await page.route(`${SUPABASE}/**`, (r) => r.abort());
   await paste(page, FOOLS_MATE);
   await analyze(page);
   await expect(moves(page).getByRole("button", { name: /g4.*Blunder/ })).toBeVisible();

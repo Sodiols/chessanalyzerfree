@@ -1,50 +1,69 @@
 name: CI
 on:
   push:
-    branches: [master]
+    branches: [master, "ci/**"]
   pull_request:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+env:
+  NODE_VERSION: 24
+  SUPABASE_CLI: 3.8.0
 jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
+      - run: bash scripts/annotate.sh "ESLint" npm run lint
+      - run: bash scripts/annotate.sh "TypeScript" npm run typecheck
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run build
-      - run: npm run check:secrets
+      - run: bash scripts/annotate.sh "Build" npm run build
+      - run: bash scripts/annotate.sh "Secret check" npm run check:secrets
       - run: npm run test:e2e
       - run: npm run build:cloud-test
       - run: npm run test:cloud
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
-        with: { name: browser-traces, path: .artifacts }
+        with: { name: browser-traces, path: .artifacts, include-hidden-files: true }
   database:
-    # The real Supabase stack, to catch differences from the PGlite tests.
+    # The real Supabase stack: PostgreSQL, Auth, PostgREST and captured email. Nothing here reaches a hosted project.
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with: { version: latest }
-      - run: supabase db start
-      - run: supabase db lint --level warning --fail-on error
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - uses: supabase/setup-cli@v3
+        with: { version: "${{ env.SUPABASE_CLI }}" }
+      - run: npm ci
+      - run: bash scripts/annotate.sh "Supabase start" supabase start
+      - run: bash scripts/annotate.sh "Stack settings" node scripts/stack-env.mjs
+      - name: Lint application schemas
+        run: bash scripts/annotate.sh "Database lint" bash scripts/check-lint.sh
+      - name: Auth, API, isolation, saving, sync and sharing
+        run: npm run test:stack
+      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/annotate.sh "Build with accounts" npm run build:cloud-test
+      - name: Account journey in a browser
+        run: npm run test:cloud
+      - name: Backup and restore
+        run: bash scripts/annotate.sh "Backup and restore" node scripts/check-restore.mjs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: database-traces, path: .artifacts, include-hidden-files: true }

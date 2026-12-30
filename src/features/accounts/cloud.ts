@@ -14,6 +14,7 @@ export class CloudError extends Error {}
 function explain(error: { message?: string; code?: string; details?: string } | null): CloudError {
   const message = error?.message ?? "";
   if (message.includes("game_quota_reached")) return new CloudError("Your account holds the maximum of 1,000 saved games. Delete some to save more.");
+  if (message.includes("storage_quota_reached")) return new CloudError("Your account has reached its storage limit. Remove some saved games or shared links to save more.");
   if (error?.code === "42501" || /jwt|not_signed_in/i.test(message)) return new CloudError("Your session has ended. Sign in again. Your work is still on this device.");
   if (error?.code === "23514" || error?.code === "22P02") return new CloudError("This game is too large or not valid for cloud storage. It stays on this device.");
   return new CloudError("The cloud could not be reached. Your work is still on this device and marked as not saved.");

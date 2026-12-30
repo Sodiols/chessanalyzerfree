@@ -9,7 +9,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
   retries: 0,
-  reporter: [["list"]],
+  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
   outputDir: ".artifacts/e2e",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   webServer: { command: `npx next start -p ${port}`, url: `http://localhost:${port}/licenses`, reuseExistingServer: !process.env.CI },

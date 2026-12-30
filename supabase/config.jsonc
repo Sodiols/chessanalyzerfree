@@ -18,6 +18,15 @@
     "enable_signup": true,
     "enable_anonymous_sign_ins": false,
     "minimum_password_length": 10,
-    "email": { "enabled": true, "enable_confirmations": true, "double_confirm_changes": true }
+    // Local only, so that repeated test runs are not throttled. Hosted projects keep their own limits.
+    "rate_limit": { "email_sent": 200, "sign_in_sign_ups": 200, "token_verifications": 200, "token_refresh": 500 },
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "double_confirm_changes": true,
+      // Confirmation uses the link style recommended in docs/OPERATIONS.md. Recovery keeps the Supabase default on purpose,
+      // so the tests cover both ways a link can come back.
+      "template": { "confirmation": { "subject": "Confirm your email", "content_path": "./supabase/templates/confirmation.html" } }
+    }
   }
 }
