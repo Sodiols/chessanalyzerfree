@@ -21,7 +21,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   return (
     <html lang="en">
-      <body>
+      {/* Browser extensions such as ColorZilla add attributes to body before React starts. This covers that one tag only. */}
+      <body suppressHydrationWarning>
         <a href="#main" className="sr-only z-50 rounded-md bg-emerald px-4 py-2 text-emerald-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
           Skip to content
         </a>
