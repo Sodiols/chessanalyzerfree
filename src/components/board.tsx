@@ -7,6 +7,7 @@ import type { Side } from "@/domain/game";
 import { sounds } from "@/features/sound/manager";
 import { useMedia } from "@/lib/use-media";
 import { BoardBadge, type Badge } from "./board-badge";
+import { DRAG_DISTANCE, useDragTouch } from "./drag-touch";
 import { PIECE_MS } from "./flight";
 import { GLIDE, glides, type Glide } from "./glide";
 import { namedPieces } from "./pieces";
@@ -50,6 +51,7 @@ const moved: CSSProperties = { backgroundColor: "rgb(79 181 140 / 0.5)" };
 const noticed: CSSProperties = { boxShadow: "inset 0 0 0 4px #dcb44e" };
 
 export function Board({ fen, orientation, lastMove, arrows = [], highlight, onMove, label, badge }: Props) {
+  useDragTouch();
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [picked, setPicked] = useState<{ fen: string; square: string } | null>(null);
@@ -140,7 +142,7 @@ export function Board({ fen, orientation, lastMove, arrows = [], highlight, onMo
           allowDragging: !!onMove,
           allowDragOffBoard: false,
           // Lets a finger scroll the page unless it is clearly dragging a piece.
-          dragActivationDistance: 6,
+          dragActivationDistance: DRAG_DISTANCE,
           // Its own animation starts late and is cut off by a timer. See the glide above.
           showAnimations: false,
           draggingPieceStyle: { transform: "none" },

@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
 import { explainMove } from "@/domain/explain";
-import type { Game } from "@/domain/game";
+import { terminalOf, type Game } from "@/domain/game";
 import { isCritical, isError, type Assessment } from "@/domain/scoring";
 import { cn } from "@/lib/utils";
 import { LabelName, withoutLabel } from "./labels";
@@ -15,7 +16,7 @@ const TESTS: Record<Filter, (a: Assessment) => boolean> = {
   strong: (a) => a.label === "brilliant" || a.label === "great",
 };
 
-export function Moments({ game, assessments, fens, ply, onSelect }: { game: Game; assessments: Assessment[]; fens: string[]; ply: number; onSelect: (ply: number) => void }) {
+export function Moments({ game, assessments, fens, ply, onSelect, onContinue, onRetry }: { game: Game; assessments: Assessment[]; fens: string[]; ply: number; onSelect: (ply: number) => void; onContinue: (ply: number) => void; onRetry: (ply: number) => void }) {
   const [filter, setFilter] = useState<Filter>("critical");
   const [side, setSide] = useState<"both" | "w" | "b">("both");
   const shown = assessments.filter((a) => TESTS[filter](a) && (side === "both" || a.side === side));
@@ -50,6 +51,20 @@ export function Moments({ game, assessments, fens, ply, onSelect }: { game: Game
                   {a.label && <LabelName label={a.label} className="ml-1 align-text-bottom" />}
                   <span className="block text-sm text-soft">{withoutLabel(explainMove(move, fens[a.ply - 1], a).headline, a.label)}</span>
                 </button>
+                {ply === a.ply && (
+                  <div className="flex flex-wrap gap-1.5 bg-raised px-3 pb-2.5">
+                    {(isError(a) || a.missedOpportunity) && (
+                      <Button size="sm" onClick={() => onRetry(a.ply)}>
+                        Try a different move
+                      </Button>
+                    )}
+                    {!terminalOf(fens[a.ply]) && (
+                      <Button size="sm" variant="quiet" onClick={() => onContinue(a.ply)}>
+                        Continue from here
+                      </Button>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}

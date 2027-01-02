@@ -22,10 +22,10 @@ import { TurnLine } from "./turn-line";
 
 const EvalGraph = dynamic(() => import("@/features/analysis/eval-graph"), { ssr: false, loading: () => <div className="h-31" /> });
 
-type BoardProps = { play: Play; practice: Practice; orientation: Side; flip: () => void; evaluate: boolean; lines: boolean; label: string; /** Against the computer a step back includes its answer. */ player: Side | null; children?: ReactNode };
+type BoardProps = { play: Play; practice: Practice; orientation: Side; flip: () => void; evaluate: boolean; lines: boolean; label: string; /** Against the computer a step back includes its answer. */ player: Side | null; /** False where a move stands once it is made. */ rewind?: boolean; children?: ReactNode };
 
 /** The board of every played game, with the controls below it. */
-export function PlayBoard({ play, practice, orientation, flip, evaluate, lines, label, player, children }: BoardProps) {
+export function PlayBoard({ play, practice, orientation, flip, evaluate, lines, label, player, rewind = true, children }: BoardProps) {
   const { spot, dispatch } = play;
   const { live, hint, badge, move, computer } = practice;
   const arrows = useMemo<BoardArrow[]>(() => {
@@ -38,13 +38,17 @@ export function PlayBoard({ play, practice, orientation, flip, evaluate, lines, 
   useKeys(play, flip);
   const own = player ? { until: player } : {};
   const mine = (saved: Play["past"]) => saved.length > 0 && (!player || saved.some((s) => turnAt(s.tree, s.at) === player));
-  const items: [string, string, ReactNode, () => void, boolean?][] = [
+  type Item = [string, string, ReactNode, () => void, boolean?];
+  const back: Item[] = [
+    ["Undo move", player ? "Take back your last move" : "Undo the last move", <Undo2 key="i" />, () => dispatch({ type: "undo", ...own }), !mine(play.past)],
+    ["Redo move", "Put it back", <Redo2 key="i" />, () => dispatch({ type: "redo", ...own }), !play.future.length],
+  ];
+  const items: Item[] = [
     ["First position", "First position (Home)", <ChevronFirst key="i" />, () => dispatch({ type: "edge", end: false })],
     ["Previous move", "Previous move (Left arrow)", <ChevronLeft key="i" />, () => dispatch({ type: "step", by: -1 })],
     ["Next move", "Next move (Right arrow)", <ChevronRight key="i" />, () => dispatch({ type: "step", by: 1 })],
     ["Last position", "Last position (End)", <ChevronLast key="i" />, () => dispatch({ type: "edge", end: true })],
-    ["Undo move", player ? "Take back your last move" : "Undo the last move", <Undo2 key="i" />, () => dispatch({ type: "undo", ...own }), !mine(play.past)],
-    ["Redo move", "Put it back", <Redo2 key="i" />, () => dispatch({ type: "redo", ...own }), !play.future.length],
+    ...(rewind ? back : []),
     ["Flip board", "Flip board (F)", <ArrowUpDown key="i" />, flip],
   ];
   return (
@@ -63,7 +67,7 @@ export function PlayBoard({ play, practice, orientation, flip, evaluate, lines, 
           <Board fen={spot.fen} orientation={orientation} lastMove={spot.lastMove} arrows={arrows} highlight={hint.piece} badge={badge} onMove={move} label={label} />
         </div>
       </div>
-      <div role="group" aria-label="Game controls" className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+      <div role="group" aria-label="Game controls" className={cn("mt-2 grid gap-1.5", rewind ? "grid-cols-4 sm:grid-cols-8" : "grid-cols-6")}>
         {items.map(([name, title, icon, action, disabled]) => (
           <Button key={name} aria-label={name} title={title} onClick={action} disabled={disabled} className="h-11 w-full px-0 lg:h-10">
             {icon}

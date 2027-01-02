@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { buildGame, splitPgn } from "../../src/domain/pgn";
 import { listen, take } from "./listen";
-import { expect, MISSED, moves, paste, test } from "./support";
+import { expect, MISSED, moves, paste, swipe, test } from "./support";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
 const square = (page: Page, name: string) => page.locator(`#main [data-square="${name}"]`);
@@ -442,7 +442,7 @@ test("a move gets its badge and its sound together, once the engine has judged i
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("tap to choose and tap to place, drag with a finger, and the page stays where it is", async ({ page, context }) => {
+  test("tap to choose and tap to place, drag with a finger, and the page stays where it is", async ({ page }) => {
     await open(page);
     await spare(page, "wK").tap();
     await expect(page.locator('[data-spare="wK"] [role=button]')).toHaveAttribute("aria-pressed", "true");
@@ -452,24 +452,9 @@ test.describe("on a phone", () => {
     await expect(fen(page)).toHaveValue("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
     await expect(ready(page)).toContainText("insufficient material");
 
-    const touch = await context.newCDPSession(page);
-    const middle = async (l: ReturnType<typeof square>) => {
-      const b = (await l.boundingBox())!;
-      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-    };
-    const swipe = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
-      // As fast as a screen reports a finger, not faster.
-      for (let i = 1; i <= 8; i++) {
-        await page.waitForTimeout(16);
-        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 }] });
-      }
-      await page.waitForTimeout(16);
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    };
-    await swipe(await middle(spare(page, "wQ")), await middle(square(page, "d4")));
+    await swipe(page, spare(page, "wQ"), square(page, "d4"));
     await expect(piece(page, "d4")).toHaveAttribute("data-piece", "wQ");
-    await swipe(await middle(square(page, "d4")), await middle(square(page, "d1")));
+    await swipe(page, square(page, "d4"), square(page, "d1"));
     await expect(fen(page)).toHaveValue("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
     expect(await page.evaluate(() => scrollY)).toBe(0);
 

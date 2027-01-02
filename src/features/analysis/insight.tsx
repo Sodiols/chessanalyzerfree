@@ -1,5 +1,5 @@
 "use client";
-import { RotateCcw, Search, Square, Undo2 } from "lucide-react";
+import { RotateCcw, Search, Square, Swords, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ function SideLine({ position }: { position: Position }) {
 }
 
 /** What could have happened instead. It looks back from the position before the move, never at what to play next. */
-export function MoveInsight({ game, analysis, position }: Props) {
+export function MoveInsight({ game, analysis, position, onRetry }: Props & { onRetry: () => void }) {
   const { ply, line } = position;
   const move = game.moves[ply - 1];
   const a = analysis?.assessments[ply - 1];
@@ -77,9 +77,12 @@ export function MoveInsight({ game, analysis, position }: Props) {
   const also = [a.missedOpportunity && "missed opportunity", a.missedMate && "missed forced mate"].filter(Boolean).join(", ");
   return (
     <section aria-label="Why" className="space-y-3">
-      {isError(a) && (
+      {(isError(a) || a.missedOpportunity) && (
         <div className="flex flex-wrap gap-2">
           {better && <Button onClick={better}>Show better move</Button>}
+          <Button onClick={onRetry} title="Play the game on from before this move">
+            <Swords aria-hidden /> Try a different move
+          </Button>
           <Button asChild>
             <Link href={`/training/retry?game=${encodeURIComponent(game.id)}&ply=${ply}`}>
               <RotateCcw aria-hidden /> Try again
@@ -174,7 +177,7 @@ export function NextMove({ game, evaluated: stored, position, getEngine, busy }:
                 <button
                   type="button"
                   onClick={() => (line ? position.openLine(line.fromPly, [...line.moves.slice(0, line.index), ...l.pv.slice(0, 8)], line.index + 1) : position.openLine(ply, l.pv.slice(0, 8)))}
-                  className="figures truncate text-left hover:text-emerald"
+                  className="figures relative truncate text-left hover:text-emerald"
                 >
                   {formatLine(fen, l.pv.slice(0, 8))}
                   <span className="sr-only">. Show {lineToSan(fen, l.pv)[0]} on the board</span>

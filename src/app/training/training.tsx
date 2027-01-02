@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Loading, Notice, PageHeader, Progress } from "@/components/ui/state";
 import { THEME_TEXT } from "@/domain/themes";
 import { EngineAborted } from "@/features/analysis/engine/types";
+import { Challenges, PracticeList } from "@/features/continue/practice-list";
 import { useEngine } from "@/features/analysis/use-game-analysis";
 import { sounds } from "@/features/sound/manager";
 import { useStore, useTable } from "@/features/storage/provider";
@@ -144,15 +145,24 @@ export function Training() {
     );
   }
 
+  const played = (
+    <div className="mt-14 space-y-12 border-t border-line pt-8 empty:hidden">
+      <Challenges />
+      <PracticeList />
+    </div>
+  );
   const analyzed = new Set(analyses.map((a) => a.gameId));
   const unassigned = games.some((g) => analyzed.has(g.id) && !g.playerSide);
   if (!puzzles.length && !waiting.length) {
     return (
+      <>
       <EmptyState title="Nothing to train yet" action={<Button asChild variant="primary"><Link href="/analyzer">Import a game</Link></Button>}>
         {unassigned
           ? "Exercises come from your own mistakes, so the app needs to know which side you played. Open an analyzed game and choose your side under the game details."
           : "Exercises are made from your own confirmed mistakes. Import a game you played and choose your side. It is analyzed when you open it."}
       </EmptyState>
+        {played}
+      </>
     );
   }
   const p = progress(attempts);
@@ -227,6 +237,7 @@ export function Training() {
         )}
         </div>
       </div>
+      {played}
     </>
   );
 }

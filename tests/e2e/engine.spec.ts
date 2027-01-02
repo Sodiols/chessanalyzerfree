@@ -37,7 +37,7 @@ test("cancel, continue from the checkpoint, and stay responsive @core", async ({
   expect(Date.now() - started).toBeLessThan(1500);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText(/This analysis was stopped after \d+ of 126 positions/)).toBeVisible({ timeout: 5000 });
-  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
   await page.reload();
   // Finished positions come from the cache, so progress passes the old point at once.
   await expect(page.getByText(/Position ([2-9]\d|\d{3}) of 126/)).toBeVisible({ timeout: 8000 });
@@ -73,7 +73,7 @@ test("the analysis runs once by itself, and choosing a side does not restart it"
   await expect(page.getByText(/Position [1-4] of 126/)).toHaveCount(0);
   await expect(page.getByText(/Position \d{2,} of 126/)).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByText(/of 126,|Starting the engine/)).toHaveCount(0);
 });

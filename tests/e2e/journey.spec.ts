@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { buildGame, splitPgn } from "../../src/domain/pgn";
 import { ANNOTATED, FOOLS_MATE } from "../fixtures/games";
-import { analyze, atBoard, bar, expect, MISSED, moves, paste, position, test } from "./support";
+import { analyze, atBoard, bar, expect, MISSED, moves, paste, position, swipe, test } from "./support";
 
 test("guest imports, analyzes, retries and exports a game @core", async ({ page }) => {
   await paste(page, MISSED);
@@ -125,4 +125,24 @@ test("training: check a mistake, solve it, and see it scheduled", async ({ page 
   await expect(page.getByRole("rowheader", { name: /Forced mates/ })).toBeVisible();
   await page.goto("/openings");
   await expect(page.getByRole("button", { name: "e4" })).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the first tap after dragging a piece works", async ({ page }) => {
+    await paste(page, ANNOTATED);
+    await atBoard(page);
+    const square = (name: string) => page.locator(`#main [data-square="${name}"]`);
+    const flip = page.getByRole("button", { name: "Flip board" });
+    const rank = async () => (await square("a1").boundingBox())!.y;
+    await flip.scrollIntoViewIfNeeded();
+    // Long and quick, like a flick. The queen may not go there, so the board stays as it is.
+    for (let i = 0; i < 4; i++) {
+      const before = await rank();
+      await swipe(page, square("d1"), square("d5"));
+      await flip.tap();
+      await expect.poll(rank).not.toBe(before);
+    }
+  });
 });

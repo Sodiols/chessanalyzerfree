@@ -22,6 +22,7 @@ Decisions, verified facts and limits. Checked on 2026-12-30 unless noted.
 | Shared report | `src/features/reports/snapshot.ts` | The only shape that can leave a private library. |
 | Cloud form | `src/features/accounts/compact.ts` | Labels are rebuilt from compact scores. |
 | Saved position | `src/features/studio/library/record.ts` | Versioned. A record that does not parse or replay is left alone and counted, never repaired. |
+| Continued game | `src/features/continue/record.ts` | Versioned. Holds its own copy of the original moves, names and result. |
 | Plans | `src/config/entitlements.ts` | Everything built is free. |
 
 ## Providers
@@ -107,6 +108,20 @@ Three states that never mix. `src/features/studio` keeps them in separate folder
 - Saved positions are in their own table (`positions`, database version 2). Nothing there is an imported game, so statistics, training and accuracy cannot see it. An older build that meets version 2 falls back to memory and leaves the data alone.
 - `library/cloud.ts` implements the same contract for Supabase and is not connected. `docs/studio-cloud.sql` is the table it would need. It is a proposal and no migration.
 - The editor has its own board on the same library, because palette and board share one drag layer. Pieces, colors and sounds are the same. On touch screens the palette answers to the touch itself: the mouse events after a tap would start a drag that swallows the click.
+
+## Continue from a position
+
+`src/features/continue` lets a game go on from any of its moments. It has no rules, board or computer of its own: those are the studio's.
+
+- **Two starts.** `branchHere` takes what is on the board, side line included. `branchBefore` takes the position before a recorded move, so that move can be replaced. A test compares both with every ply of a game.
+- **History.** The moves before the start go into the tree as `before`. Repetitions count over them, and the engine gets them.
+- **The original is never written.** A continuation is a row in `continuations` (database version 3) with a copy of what it needs, so it survives the deletion of its game. Browser tests compare the stored game and analysis byte by byte before and after.
+- **Saving.** Every move, kind of help and result is stored as it happens. A start without a move is removed when the person goes back.
+- **Real game** shows and plays nothing about quality, because the verdicts are not computed until it is over. It has no take-back. **Assisted** counts hints, shown moves, take-backs, and whether evaluation, lines or verdicts were on. **Free exploration** is one person on both sides.
+- **Comparison.** Both games go through `analyzeGame` with the analyzer's settings and the same history, whatever the level of the opponent. The stored analysis of the original is used when it was made with today's settings. Step n is n half-moves after the start in each game. Accuracy needs five scored moves, as everywhere.
+- **Headlines** come from the two results alone. Changing sides or an unknown result leaves nothing to compare, and the text says so.
+- **Challenges** are at most two per game, from the newest 40 analyzed games with a chosen side. They need a mistake or blunder that the second search confirmed, a recorded result that was not a win, at least five legal moves and a position that was not lost already. Progress is counted from the continuations, so deleting one removes its attempt.
+- **Going back** is an address with the move, the side, the open tab and the scroll position. Nothing is analyzed again.
 
 ## Move feedback
 

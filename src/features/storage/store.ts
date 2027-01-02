@@ -2,10 +2,11 @@ import { deleteDB, openDB, type IDBPDatabase } from "idb";
 import type { Game } from "@/domain/game";
 import type { GameAnalysis } from "@/features/analysis/analyze-game";
 import type { SearchResult } from "@/features/analysis/engine/types";
+import type { Continuation } from "@/features/continue/record";
 import type { SavedPosition } from "@/features/studio/library/record";
 import type { Attempt, Puzzle, Schedule } from "@/features/training/types";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type SyncState = { id: string; state: "pending" | "saved" | "failed"; error?: string; cloudId?: string; updatedAt: string };
 export type LinkedPlayer = { id: string; provider: "chesscom" | "lichess"; username: string; verified: boolean; lastSync?: string; addedAt: string };
@@ -24,6 +25,8 @@ export type Tables = {
   prefs: { key: string; value: unknown };
   /** Made in Position Studio. Apart from `games`, so nothing in it can reach the statistics. */
   positions: SavedPosition;
+  /** Games that go on from a moment of an imported one. Each holds its own copy of what it needs, so the imported game is never touched. */
+  continuations: Continuation;
 };
 export type TableName = keyof Tables;
 
@@ -39,9 +42,10 @@ const KEY_PATHS: Record<TableName, string> = {
   sync: "id",
   prefs: "key",
   positions: "id",
+  continuations: "id",
 };
 /** Tables that came after the first version, with the version that added them. */
-const ADDED: Partial<Record<TableName, number>> = { positions: 2 };
+const ADDED: Partial<Record<TableName, number>> = { positions: 2, continuations: 3 };
 export const TABLES = Object.keys(KEY_PATHS) as TableName[];
 
 export class StorageFull extends Error {

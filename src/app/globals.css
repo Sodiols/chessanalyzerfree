@@ -85,5 +85,8 @@
   .studio { grid-template-columns: minmax(0, calc(100dvh - 6.5rem)) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "board head" "board palette" "board side" "setup setup"; }
   .studio .board-fit { max-width: calc(100dvh - 6.5rem); }
 }
+/* Two boards as large as the window allows with the moves and the controls still below them. */
+.compare-boards { width: 100%; margin-inline: auto; max-width: min(100%, calc(100dvh - 15rem), 640px); }
+@media (min-width: 768px) { .compare-boards { max-width: calc(2 * max(18rem, 100dvh - 22.5rem) + 6rem); } }
 /* On a phone a choice comes up from the bottom edge, within reach of the thumb. */
 @media (max-width: 639px) { .sheet { top: auto; bottom: 0; left: 0; width: 100%; max-width: none; translate: none; border-radius: 8px 8px 0 0; } }

@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Loading, Notice, PageHeader } from "@/components/ui/state";
-import { Workspace } from "@/features/analysis/workspace";
+import { KINDS, type Kind } from "@/features/continue/challenges";
+import { PracticeList } from "@/features/continue/practice-list";
+import { Workspace, type Opened } from "@/features/analysis/workspace";
 import { GameTable } from "@/features/statistics/game-table";
 import { ImportPanel } from "@/features/imports/import-panel";
 import { useStore, useTable } from "@/features/storage/provider";
@@ -15,8 +17,16 @@ export function Analyzer() {
   if (!store || !games) return <Loading>Opening your games…</Loading>;
   const game = id ? games.find((g) => g.id === id) : undefined;
   if (game) {
-    const side = params.get("side");
-    return <Workspace key={game.id} game={game} store={store} initialPly={Number(params.get("ply")) || 0} initialSide={side === "w" || side === "b" ? side : undefined} />;
+    const [side, play, challenge] = [params.get("side"), params.get("play"), params.get("challenge")];
+    const opened: Opened = {
+      ply: Number(params.get("ply")) || 0,
+      side: side === "w" || side === "b" ? side : undefined,
+      tab: params.get("tab") ?? undefined,
+      scroll: Number(params.get("scroll")) || 0,
+      play: play === "here" || play === "retry" ? play : undefined,
+      challenge: challenge && challenge in KINDS ? (challenge as Kind) : undefined,
+    };
+    return <Workspace key={game.id} game={game} store={store} opened={opened} />;
   }
   return (
     <div className="mx-auto max-w-3xl pb-16">
@@ -38,6 +48,9 @@ export function Analyzer() {
           )}
         </section>
       )}
+      <div className="mt-12">
+        <PracticeList />
+      </div>
     </div>
   );
 }
