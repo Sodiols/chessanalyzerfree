@@ -1,4 +1,4 @@
-import { errors, expect, test as base, type Page, type Response } from "@playwright/test";
+import { errors, expect, test as base, type Locator, type Page, type Response } from "@playwright/test";
 
 /**
  * Playwright's Firefox now and then never reports a load event that did happen, and the navigation then times out. Seen in CI and
@@ -73,7 +73,30 @@ export async function paste(page: Page, pgn: string) {
   await page.getByRole("button", { name: "Open game" }).click();
 }
 /** Past the front screen, where the keyboard reaches the board. */
-export const atBoard = (page: Page) => expect(page.getByRole("button", { name: "Cancel" }).or(page.getByText(/^Analysis complete/)).first()).toBeVisible();
+export async function atBoard(page: Page) {
+  // "Cancel" alone is not enough: it shows for a moment before the front screen does.
+  await expect(page.getByText(/^(Position|Confirming key move) \d+ of|^Analysis complete/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quick analyze" })).toHaveCount(0);
+}
+/** A finger that drags and lets go without resting, in Chromium only. */
+export async function swipe(page: Page, from: Locator, to: Locator) {
+  const touch = await page.context().newCDPSession(page);
+  const middle = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const [a, b] = [await middle(from), await middle(to)];
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+  // As fast as a screen reports a finger, not faster.
+  for (let i = 1; i <= 8; i++) {
+    await page.waitForTimeout(16);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + ((b.x - a.x) * i) / 8, y: a.y + ((b.y - a.y) * i) / 8 }] });
+  }
+  await page.waitForTimeout(16);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  // The library ignores clicks for 50 ms after a drag. No finger is that fast.
+  await page.waitForTimeout(100);
+}
 /** The analysis starts by itself. Firefox is several times slower here, so short games can take over a minute. */
 export async function analyze(page: Page) {
   test.slow();

@@ -2,6 +2,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Chessboard, ChessboardProvider, defaultPieces, SparePiece, type ChessboardOptions } from "react-chessboard";
 import { selected } from "@/components/board";
+import { DRAG_DISTANCE, useDragTouch } from "@/components/drag-touch";
 import { namedPieces, pieceName } from "@/components/pieces";
 import type { Side } from "@/domain/game";
 import { sounds, type SoundId } from "@/features/sound/manager";
@@ -19,6 +20,7 @@ const KEYS = "Arrow keys move over the squares. Enter places the chosen piece, o
 
 /** Everything between the drag layer and the board needs the same provider, so the palette is passed in as `children`. */
 export const EditorDesk = memo(function EditorDesk({ editor, orientation, tool, setTool, problems, children }: { editor: Pick<Editor, "draft" | "edit">; orientation: Side; tool: Tool; setTool: (tool: Tool) => void; problems: string; children: (board: ReactNode, palette: ReactNode) => ReactNode }) {
+  useDragTouch();
   const { draft, edit } = editor;
   const [picked, setPicked] = useState<string | null>(null);
   const [cursor, setCursor] = useState("e4");
@@ -130,7 +132,7 @@ export const EditorDesk = memo(function EditorDesk({ editor, orientation, tool, 
       showAnimations: false,
       allowDrawingArrows: false,
       allowDragOffBoard: true,
-      dragActivationDistance: 6,
+      dragActivationDistance: DRAG_DISTANCE,
       draggingPieceStyle: { transform: "none" },
       draggingPieceGhostStyle: { opacity: 0.25 },
       onPieceClick: ({ isSparePiece, piece }) => {
