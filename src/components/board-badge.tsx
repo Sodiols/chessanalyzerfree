@@ -32,7 +32,7 @@ export function BoardBadge({ label, cue, move, orientation, settleMs, still }: P
     if (!due.current || !element || !label) return;
     due.current = false;
     let running: Animation[] = [];
-    // The board's own timer for the piece has the same length and was set just before this one, so the piece has landed when this runs.
+    // As long as the glide of the piece, which starts in the same moment.
     const timer = setTimeout(() => {
       element.style.visibility = "";
       running = enter(element, label, column, row);

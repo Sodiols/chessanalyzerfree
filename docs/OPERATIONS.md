@@ -12,7 +12,7 @@ Nothing has been deployed. No remote project, database or provider setting has b
 Smoke check after each deployment:
 
 - `/` loads, and `/engine/stockfish-19.0.2/stockfish-19-lite-single.wasm` answers with `application/wasm` and `immutable`.
-- Paste a PGN and run Quick analysis. The browser console shows no policy errors.
+- Paste a PGN. The analysis starts by itself. The browser console shows no policy errors.
 - Import one Lichess link and one Chess.com link. **Chess.com from Vercel addresses is unverified and may be refused.** If so, PGN import still works.
 - With accounts: sign up, save a game, share it, open the link in a private window, turn it off, reload.
 

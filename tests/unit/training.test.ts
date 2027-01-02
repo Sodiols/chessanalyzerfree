@@ -4,11 +4,10 @@ import { positionsOf, type Game } from "@/domain/game";
 import type { Assessment } from "@/domain/scoring";
 import { analyzeGame } from "@/features/analysis/analyze-game";
 import type { ChessEngine, SearchRequest } from "@/features/analysis/engine/types";
-import { PROFILES } from "@/features/analysis/profiles";
 import { candidates, makePuzzle, solutionIsLegal, type Candidate } from "@/features/training/generate";
 import { addDays, buildQueue, INTERVALS, localDay, nextSchedule, progress } from "@/features/training/schedule";
 import type { Attempt, Puzzle } from "@/features/training/types";
-import { load, memory } from "../helpers";
+import { FAST, load, memory } from "../helpers";
 import { nodeEngine } from "../node-engine";
 
 const signal = new AbortController().signal;
@@ -124,7 +123,7 @@ describe("with the real engine", () => {
   afterAll(() => engine.dispose());
   it("turns a missed mate in one into an exercise", { timeout: 60_000 }, async () => {
     const game = await own(MISSED);
-    const analysis = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal, inBook: () => false });
+    const analysis = await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal, inBook: () => false });
     const [first] = candidates(game, analysis);
     expect(first).toMatchObject({ ply: 7, assessment: { missedMate: true } });
     const puzzle = (await makePuzzle(engine, memory(), game, first, signal)) as Puzzle;

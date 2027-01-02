@@ -55,9 +55,11 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 | Depth 16 | 0.8 s | 6.3 s | 1.2 s |
 | Depth 18 | 1.8 s | 8 s cap | 2.9 s |
 
-- In the app: first evaluation 0.9 s after pressing the button, cancel 0.3 s, Quick analysis of a 125-ply game 10.7 s (Chromium).
+- In the app: the analysis starts by itself when a game is opened, and cancel takes 0.3 s. A 125-ply game takes 20 to 24 s here with six engines sharing the work, against 91 s with one, and the first best move appears after 1.5 s (Chromium, 2027-01-02). Firefox needs several times longer.
+- One engine runs for every two threads of the device, at most six, or two when it reports less than 4 GB of memory. `share` in `analyze-game.ts` hands out the positions. A helper that fails gives its position back, so it costs time and not results. The helpers are shut down when the analysis ends.
+- The first analysis of a game stands in front of the board until it is finished. "Quick analyze" opens the board at once: best moves come from the first pass as it runs, and badges follow at the end.
 - Firefox is about five to eight times slower here (Playwright's build). Standard often reaches its 4 s limit there, so it completes shallower than 16. The interface shows the depth reached.
-- Quick: depth 12, 1.5 s limit, up to 10 moves checked again at 14. Standard: depth 16, 4 s, up to 20 moves at 18 with three lines.
+- There is one analysis: depth 16, 4 s limit, up to 20 moves checked again at 18 with three lines. Results saved before 2027 can say `quick` (depth 12). They stay readable, and opening such a game replaces them.
 - Cache key: evaluation version, engine build, depth, time, line count, root moves, start position and full move history. At most 20,000 entries, least recently used first out.
 
 ## Scoring e1.2
@@ -67,7 +69,7 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 - Moves with a first-pass loss of 0.04 or more are searched again. If the played move is not in the top lines it gets its own search restricted to that move, at the same budget. Mistake, Blunder, Great and Brilliant need this second search.
 - Order: Forced, Book, Brilliant, Great, then Best (engine choice or under 0.001), Excellent 0.02, Good 0.05, Inaccuracy 0.10, Mistake 0.20, Blunder. Book gives way at a loss of 0.10, because the catalogue contains traps such as Fool's Mate. Labels stop at Inaccuracy when the result is no longer in doubt.
 - Accuracy a1: per move 100 x e^(-4.5 x loss), then the mean of the arithmetic and harmonic averages. Book and forced moves are left out. Needs 5 scored moves and 80% coverage.
-- Calibration: one real 125-ply game compared with Lichess server analysis. 6 of its 7 mistakes and blunders are also marked as errors at Quick depth. One game is a sanity check, not a calibration. Thresholds are judgment, and results near a boundary can change between runs.
+- Calibration: one real 125-ply game compared with Lichess server analysis. 6 of its 7 mistakes and blunders are also marked as errors at depth 12. One game is a sanity check, not a calibration. Thresholds are judgment, and results near a boundary can change between runs.
 
 ## Statistics s1 and training p1, r1
 
@@ -89,12 +91,12 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 One action by the person starts one chain, and every part of it reads the same numbers.
 
 - `usePosition` records each action (`forward`, `back`, `line`, `quick`, `replay`) and a `cue` that goes up when a badge should make an entrance. A rerender, resize, flip, restored position or engine result creates no action, so nothing plays.
-- `PIECE_MS` in `src/components/flight.ts` is how long a piece moves. The board library, the badge timer and the sound plan all use it. The badge timer is set right after the board's own timer, so it fires after the piece has landed.
+- `PIECE_MS` in `src/components/flight.ts` is how long a piece glides, and the badge waits for it. The board library's own animation is off: it began 45 to 70 ms late, crossed up to 24% of the way in one frame and was cut off by a timer. `src/components/glide.ts` works out which pieces travel and the board moves them with the Web Animations API, at most 14% per frame. The sound comes at `TOUCH_MS`, when the piece is nine tenths there.
 - The badge is an overlay above the squares, placed in shares of the board with container units. It knows nothing about pieces and takes no pointer events.
 - `src/features/sound/plan.ts` is the priority system: one physical sound (mate, promotion, check, castling, en passant, capture, move), then at most one quality sound, then at most one result, never overlapping by design. Praise for the same move is not repeated within 5 seconds.
 - `src/features/sound/manager.ts` owns one `AudioContext`, created by the first click, tap or key. Files are decoded earlier with an `OfflineAudioContext`. Sounds are placed on the audio clock ahead of the reported output delay. A new action fades out or cancels the previous plan. Failure to open a device or decode a file ends in silence.
-- Sounds are calculated by `scripts/build-sounds.mjs`: struck-wood modes, wooden bars, paper noise and moving air. The air in Brilliant follows the same curve as the flight, and its landing sits at 352 ms in the file. 34 FLAC files, under 0.9 MB, cached for good under a versioned path. FLAC keeps the start exact, which MP3 and AAC do not.
-- Settings are in `localStorage` under `plytrace:sound`, apart from the game database.
+- The pieces are CC0 recordings of a real wooden board (`data/sounds`), cut and mixed by `scripts/build-sounds.mjs`. Only they and the training sounds are on by default. Notes for move quality and results are synthesized and can be turned on in Settings. The air in Brilliant follows the same curve as the flight, and its landing sits at 352 ms in the file. FLAC keeps the start exact, which MP3 and AAC do not. The files are cached for good under a versioned path.
+- Settings are in `localStorage` under `plytrace:sound:2`, apart from the game database.
 
 ## Known deviations
 

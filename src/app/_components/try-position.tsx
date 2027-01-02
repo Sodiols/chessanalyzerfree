@@ -16,7 +16,7 @@ export function TryPosition() {
   const [played, setPlayed] = useState<string | null>(null);
   const solved = played === ANSWER;
   useEffect(() => {
-    sounds.prepare("move", "capture", "mate", "illegal", "lift", "putBack", "incorrect");
+    sounds.prepare("move", "capture", "mate", "illegal", "putBack", "incorrect");
     return sounds.cancel;
   }, []);
   const play = (uci: string, dropped = false) => {

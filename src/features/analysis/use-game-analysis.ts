@@ -7,7 +7,7 @@ import { evalCache, MAX_CACHED_EVALS, type LocalStore } from "@/features/storage
 import { messageOf } from "@/lib/utils";
 import { analyzeGame, type AnalysisProgress, type GameAnalysis } from "./analyze-game";
 import type { ChessEngine } from "./engine/types";
-import { PROFILES, type ProfileId } from "./profiles";
+import { STANDARD } from "./profiles";
 
 /** One engine per mounted screen, created on first use and shut down on leaving. */
 export function useEngine() {
@@ -26,8 +26,15 @@ export function useEngine() {
 }
 export type GetEngine = ReturnType<typeof useEngine>;
 
-type Run = { startedAt: number; profile: ProfileId; progress: AnalysisProgress | null };
+/** Engines beside the main one: about one for every real core, which leaves the other threads to the page. */
+function helperCount(): number {
+  const { hardwareConcurrency = 2, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
+  return Math.max(1, Math.min(deviceMemory < 4 ? 2 : 6, Math.floor(hardwareConcurrency / 2))) - 1;
+}
 
+type Run = { startedAt: number; /** When the key moves began to be confirmed. */ confirmingAt?: number; progress: AnalysisProgress | null };
+
+/** Opening a game is enough: the analysis starts, or continues, by itself. */
 export function useGameAnalysis(game: Game, store: LocalStore, getEngine: GetEngine) {
   const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -51,32 +58,39 @@ export function useGameAnalysis(game: Game, store: LocalStore, getEngine: GetEng
   }, [game.id, store]);
 
   const start = useCallback(
-    async (profile: ProfileId) => {
+    async () => {
       controller.current?.abort();
       const own = (controller.current = new AbortController());
       const active = () => controller.current === own;
       setError("");
-      setRun({ startedAt: Date.now(), profile, progress: null });
+      setRun({ startedAt: Date.now(), progress: null });
+      let helpers: ChessEngine[] = [];
       try {
         const [engine, book] = await Promise.all([getEngine(), loadBook()]);
+        if (own.signal.aborted) return;
+        const { StockfishEngine } = await import("./engine/stockfish");
+        helpers = Array.from({ length: helperCount() }, () => new StockfishEngine());
         const result = await analyzeGame({
           engine,
+          helpers,
           cache: evalCache(store),
           game,
-          profile: PROFILES[profile],
+          profile: STANDARD,
           signal: own.signal,
           inBook: book.has,
-          onProgress: (progress) => active() && setRun((r) => r && { ...r, progress }),
+          onProgress: (progress) => active() && setRun((r) => r && { ...r, progress, confirmingAt: r.confirmingAt ?? (progress.stage === "verifying" ? Date.now() : undefined) }),
         });
         // A cancelled run keeps its finished searches in the cache, and never replaces a complete result.
         const previous = await store.get("analyses", game.id);
         if (result.status === "partial" && previous?.status === "complete") return;
-        if (result.evals.some(Boolean)) await store.put("analyses", result);
+        // Someone who left early finds the finished searches in the cache, and no half-empty report.
+        if (result.status === "complete" || (active() && result.evals.some(Boolean))) await store.put("analyses", result);
         if (active()) setAnalysis(result);
         await store.trimEvals(MAX_CACHED_EVALS);
       } catch (e) {
         if (active()) setError(messageOf(e));
       } finally {
+        for (const h of helpers) h.dispose();
         if (active()) {
           controller.current = null;
           setRun(null);
@@ -88,6 +102,16 @@ export function useGameAnalysis(game: Game, store: LocalStore, getEngine: GetEng
 
   const cancel = useCallback(() => controller.current?.abort(), []);
   const outdated = !!analysis && (analysis.evalVersion !== EVAL_VERSION || analysis.engineBuild !== engineConfig.build);
-  return { analysis, loaded, run, error, start, cancel, outdated };
+  const done = analysis?.status === "complete" && analysis.profile === STANDARD.id && !outdated;
+
+  // Once per opened game. Cancelling, a failure or choosing a side never starts it again.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!loaded || done || begun.current) return;
+    begun.current = true;
+    void start();
+  }, [loaded, done, start]);
+
+  return { analysis, loaded, run, error, start, cancel, outdated, done };
 }
 export type AnalysisState = ReturnType<typeof useGameAnalysis>;

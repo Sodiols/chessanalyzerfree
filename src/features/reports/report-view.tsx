@@ -151,7 +151,7 @@ export function ReportView({ snapshot: s, heading = "h1" }: { snapshot: Snapshot
       )}
       {s.analysis && (
         <p className="text-sm text-soft">
-          {s.analysis.engine}, {s.analysis.profile} settings{s.analysis.status === "partial" ? ", stopped early" : ""}. Labels and accuracy use this app’s own method ({s.analysis.evalVersion}) and are not comparable with other sites.
+          {s.analysis.engine}{s.analysis.profile === "quick" ? ", quick settings" : ""}{s.analysis.status === "partial" ? ", stopped early" : ""}. Labels and accuracy use this app’s own method ({s.analysis.evalVersion}) and are not comparable with other sites.
         </p>
       )}
     </article>

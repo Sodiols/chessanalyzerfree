@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { positionKey, START_FEN, type Side } from "@/domain/game";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
 import { buildRepertoire, openingStats } from "@/features/openings/repertoire";
 import { applyFilters, clockPressure, conversion, NO_FILTERS, ownGames, phases, record, recurringErrors } from "@/features/statistics/stats";
 import { estimateStrength, fit, pools, type RatedGame } from "@/features/statistics/strength";
 import { ANNOTATED, FOOLS_MATE } from "../fixtures/games";
-import { load, memory, scripted } from "../helpers";
+import { FAST, load, memory, scripted } from "../helpers";
 
 const game = async (pgn: string, side?: Side, extra = {}) => ({ ...(await load(pgn)), playerSide: side, ...extra });
 
@@ -27,7 +26,7 @@ describe("personal statistics", () => {
   it("measures conversion, phases and errors from your side", async () => {
     const g = await game(ANNOTATED, "b");
     const engine = scripted((r) => (r.moves.length >= 8 ? 700 : 0));
-    const analysis = await analyzeGame({ engine, cache: memory(), game: g, profile: PROFILES.quick, signal: new AbortController().signal, inBook: () => false });
+    const analysis = await analyzeGame({ engine, cache: memory(), game: g, profile: FAST, signal: new AbortController().signal, inBook: () => false });
     const own = ownGames([g], [analysis], () => null);
     expect(conversion(own)).toEqual({ winning: { chances: 0, taken: 0 }, saved: { chances: 1, taken: 0 } });
     const errors = recurringErrors(own);

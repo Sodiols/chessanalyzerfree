@@ -3,17 +3,16 @@ import { describe, expect, it } from "vitest";
 import { positionsOf } from "@/domain/game";
 import { buildGame, splitPgn } from "@/domain/pgn";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
 import { gameSummary, KEEP_ALL, makeSnapshot, moveName, SHARE_DEFAULT, snapshotSchema, timeUse, toJson, toPgn } from "@/features/reports/snapshot";
 import { ANNOTATED, CUSTOM_BLACK } from "../fixtures/games";
-import { load, memory, scripted } from "../helpers";
+import { FAST, load, memory, scripted } from "../helpers";
 
 const reparse = (pgn: string) => buildGame(splitPgn(pgn)[0]);
 const analyzed = async (pgn: string) => {
   const game = await load(pgn);
   // White is winning until Black's 16th move, which throws the game away.
   const engine = scripted((r) => (r.moves.length >= 32 ? 900 : 20));
-  const analysis = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal: new AbortController().signal, inBook: () => false });
+  const analysis = await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal: new AbortController().signal, inBook: () => false });
   return { game, analysis };
 };
 

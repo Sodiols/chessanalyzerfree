@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { buildGame, splitPgn } from "../../src/domain/pgn";
 import { ANNOTATED, FOOLS_MATE } from "../fixtures/games";
-import { analyze, bar, expect, MISSED, moves, paste, position, test } from "./support";
+import { analyze, atBoard, bar, expect, MISSED, moves, paste, position, test } from "./support";
 
 test("guest imports, analyzes, retries and exports a game @core", async ({ page }) => {
   await paste(page, MISSED);
@@ -47,13 +47,13 @@ test("the four-move mate: turns, terminal state, flip and reload @core", async (
   await page.getByRole("button", { name: "Flip board" }).click();
   await expect(bar(page)).toHaveAttribute("data-white", before!);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Analyze again" })).toBeVisible();
+  await expect(page.getByText(/^Analysis complete/)).toBeVisible();
   await expect(moves(page).getByRole("button", { name: /g4.*Blunder/ })).toBeVisible();
 });
 
 test("keyboard, side lines and the way back", async ({ page }) => {
   await paste(page, ANNOTATED);
-  await expect(moves(page)).toBeVisible();
+  await atBoard(page);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(moves(page).locator("[aria-current]")).toHaveText(/e5/);

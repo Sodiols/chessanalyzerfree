@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { test, type Page } from "@playwright/test";
+import { PIECE_MS } from "../../src/components/flight";
 import { openFixture } from "../e2e/seed";
 
 const FRAME = 1000 / 60;
@@ -46,7 +47,7 @@ for (const step of STEPS) {
     const shoot = () => page.screenshot({ path: `${folder}/${String(index++).padStart(3, "0")}.png` });
     for (let i = 0; i < 8; i++) await shoot();
     await page.getByRole("button", { name: "Next move" }).evaluate((b: HTMLElement) => b.click());
-    const total = Math.ceil((150 + step.ms + 450) / FRAME);
+    const total = Math.ceil((PIECE_MS + step.ms + 450) / FRAME);
     let clock = 0;
     for (let f = 0; f < total; f++) {
       const target = Math.round((f + 1) * FRAME);

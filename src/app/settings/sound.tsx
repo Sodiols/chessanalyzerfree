@@ -9,15 +9,15 @@ import { sounds, SOUNDS, type SoundId } from "@/features/sound/manager";
 import { CATEGORIES, DEFAULTS, saveSoundSettings, useSoundSettings, type Category } from "@/features/sound/settings";
 
 const GROUP: Record<Category, { name: string; hint: string; sample: SoundId }> = {
-  board: { name: "Chess pieces", hint: "Wood on wood as moves are played", sample: "move" },
+  board: { name: "Chess pieces", hint: "Recorded on a real wooden board", sample: "move" },
   marks: { name: "Move classifications", hint: "In time with the badge on the board", sample: "brilliant" },
   results: { name: "Game results", hint: "At the end, from your side", sample: "victory" },
   training: { name: "Training", hint: "Only after you have played a move", sample: "solved" },
 };
 const NAME: Record<SoundId, string> = {
-  move: "Move", capture: "Capture", castle: "Castling", check: "Check", mate: "Checkmate", enPassant: "En passant", promote: "Promotion", illegal: "Illegal move", lift: "Lifting a piece", putBack: "Putting it back",
+  move: "Move", capture: "Capture", castle: "Castling", check: "Check", mate: "Checkmate", enPassant: "En passant", promote: "Promotion", illegal: "Illegal move", putBack: "Putting it back", start: "Game start",
   book: "Book", brilliant: "Brilliant", great: "Great", best: "Best", excellent: "Excellent", good: "Good (silent in games)", inaccuracy: "Inaccuracy", mistake: "Mistake", blunder: "Blunder", missed: "Missed opportunity",
-  start: "Game start", victory: "Victory", defeat: "Defeat", draw: "Draw", stalemate: "Stalemate", resignation: "Resignation", timeout: "Timeout", complete: "Game completed",
+  victory: "Victory", defeat: "Defeat", draw: "Draw", stalemate: "Stalemate", resignation: "Resignation", timeout: "Timeout", complete: "Game completed",
   correct: "Right move", incorrect: "Wrong move", solved: "Exercise solved", session: "Session finished", hint: "Hint", retry: "Mistake corrected",
 };
 
@@ -26,7 +26,7 @@ export function Sound() {
   const [failed, setFailed] = useState(false);
   const listen = (id: SoundId) => void sounds.preview(id).then((ok) => setFailed(!ok));
   return (
-    <SettingsSection title="Sound" intro="Pieces, badges and results are timed to what you see on the board. Everything is kept on this device.">
+    <SettingsSection title="Sound" intro="Pieces sound like wood on wood. Notes for move quality and results are off until you turn them on. Everything is kept on this device.">
       <div className="max-w-xl">
         {failed && (
           <Notice tone="error" className="mb-4">

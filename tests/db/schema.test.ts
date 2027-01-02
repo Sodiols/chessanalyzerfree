@@ -6,7 +6,7 @@ import { compact, expand, packGame, unpackGame, compactSchema } from "@/features
 import { newShareToken } from "@/features/accounts/cloud";
 import type { GameAnalysis } from "@/features/analysis/analyze-game";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
+import { STANDARD } from "@/features/analysis/profiles";
 import { positionsOf } from "@/domain/game";
 import { load, memory } from "../helpers";
 import { FOOLS_MATE } from "../fixtures/games";
@@ -221,7 +221,7 @@ describe("cloud format", () => {
         return { lines: [{ rank: 1, depth: r.depth, score: { type: "cp" as const, value: ((r.moves.length * 37) % 400) - 200 }, pv: [uci, "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6"] }], depth: r.depth, reachedTarget: true, bestMove: uci, elapsedMs: 1 };
       },
     };
-    const analysis: GameAnalysis = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.standard, signal: new AbortController().signal, inBook: () => false });
+    const analysis: GameAnalysis = await analyzeGame({ engine, cache: memory(), game, profile: STANDARD, signal: new AbortController().signal, inBook: () => false });
     const packed = compactSchema.parse(JSON.parse(JSON.stringify(compact(analysis))));
     const restored = expand(game, packed, () => false);
     expect(restored.assessments.map((a) => [a.label, a.loss])).toEqual(analysis.assessments.map((a) => [a.label, a.loss]));

@@ -1,13 +1,14 @@
 "use client";
 import { Chess, type PieceSymbol, type Square } from "chess.js";
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
 import { PIECE_NAME } from "@/domain/tactics";
 import type { Side } from "@/domain/game";
 import { sounds } from "@/features/sound/manager";
 import { useMedia } from "@/lib/use-media";
 import { BoardBadge, type Badge } from "./board-badge";
 import { PIECE_MS } from "./flight";
+import { GLIDE, glides, type Glide } from "./glide";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 
@@ -64,23 +65,59 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label, 
   const from = picked?.fen === fen ? picked.square : null;
   const targets = useMemo(() => (from && onMove ? chess.moves({ square: from as Square, verbose: true }) : []), [chess, from, onMove]);
 
-  // 32 pieces would be 32 stops for the Tab key. Keyboard players use the notation field instead.
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const shown = useRef({ fen, orientation });
+  const waiting = useRef<Glide[]>([]);
+  /** A piece let go by hand is on its square already. Anything else that moves with it, such as a castling rook, still glides. */
+  const dropped = useRef("");
+  useLayoutEffect(() => {
+    const moves = shown.current.orientation === orientation && shown.current.fen !== fen && !still ? glides(shown.current.fen, fen).filter((m) => m.to !== dropped.current) : [];
+    shown.current = { fen, orientation };
+    dropped.current = "";
+    waiting.current = moves;
+  }, [fen, orientation, still]);
+
+  // The library draws the new position a moment later. This runs right after it did and before the browser paints, so each piece
+  // starts where it was and never flashes on its new square. It also takes the pieces out of the Tab order: 32 stops would be
+  // too many, and keyboard players use the notation field instead.
+  useLayoutEffect(() => {
     const skip = () => frame.current?.querySelectorAll<HTMLElement>("[aria-roledescription=draggable]:not([tabindex=\"-1\"])").forEach((e) => (e.tabIndex = -1));
-    const watcher = new MutationObserver(skip);
+    const glide = () => {
+      const square = (name: string) => frame.current?.querySelector<HTMLElement>(`[data-square="${name}"]`);
+      const found = waiting.current.map((m) => ({ start: square(m.from), end: square(m.to), piece: square(m.to)?.querySelector<HTMLElement>(`[data-piece="${m.piece}"]`) }));
+      // Something else on the board changed first, such as the badge.
+      if (!found.every((f) => f.piece)) return;
+      for (const { start, end, piece } of found) {
+        if (!start || !end || !piece) continue;
+        const [a, b] = [start.getBoundingClientRect(), end.getBoundingClientRect()];
+        piece.style.position = "relative";
+        piece.style.zIndex = "10";
+        piece.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: "none" }], { duration: PIECE_MS, easing: GLIDE }).onfinish = () => {
+          piece.style.position = "";
+          piece.style.zIndex = "";
+        };
+      }
+      waiting.current = [];
+    };
+    const watcher = new MutationObserver((changes) => {
+      skip();
+      if (waiting.current.length && changes.some((c) => c.type === "childList")) glide();
+    });
     if (frame.current) watcher.observe(frame.current, { childList: true, subtree: true, attributeFilter: ["tabindex"] });
     skip();
     return () => watcher.disconnect();
   }, []);
 
-  const attempt = (source: string, to: string, dropped: boolean): boolean => {
+  const attempt = (source: string, to: string, byHand: boolean): boolean => {
     if (!onMove) return false;
     const options = chess.moves({ square: source as Square, verbose: true }).filter((m) => m.to === to);
     if (!options.length) return false;
     setPicked(null);
     if (options.length > 1) setPromotion({ from: source, to });
-    else onMove(options[0].lan, dropped);
+    else {
+      if (byHand) dropped.current = to;
+      onMove(options[0].lan, byHand);
+    }
     return true;
   };
 
@@ -110,10 +147,11 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label, 
           allowDragOffBoard: false,
           // Lets a finger scroll the page unless it is clearly dragging a piece.
           dragActivationDistance: 6,
-          animationDurationInMs: PIECE_MS,
-          showAnimations: !still,
+          // Its own animation starts late and is cut off by a timer. See the glide above.
+          showAnimations: false,
+          draggingPieceStyle: { transform: "none" },
+          draggingPieceGhostStyle: { opacity: 0 },
           canDragPiece: ({ piece }) => piece.pieceType[0] === chess.turn(),
-          onPieceDrag: () => sounds.play([{ sound: "lift", at: 0 }]),
           onPieceDragCancel: () => sounds.play([{ sound: "putBack", at: 0 }]),
           onPieceDrop: ({ sourceSquare, targetSquare }) => {
             if (!targetSquare || targetSquare === sourceSquare) sounds.play([{ sound: "putBack", at: 0 }]);

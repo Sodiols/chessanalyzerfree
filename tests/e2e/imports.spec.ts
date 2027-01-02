@@ -12,11 +12,15 @@ test("a Lichess link opens at its orientation and move @core", async ({ page }) 
   await paste(page, "https://lichess.org/q7ZvsdUF/black#23");
   await expect(moves(page).locator("[aria-current]")).toHaveText(/12?|Nf3/);
   await expect(page.locator("[data-square]").first()).toHaveAttribute("data-square", "h1");
+  // The engine starts with the game. WebKit reports an error when a page is left while it is still loading.
+  const running = page.getByText(/^Position \d+ of \d+/);
+  await expect(running).toBeVisible({ timeout: 30_000 });
   // Saved now, so the same link no longer needs the network.
   await page.unroute("**/api/import/lichess/game?id=q7ZvsdUF");
   await page.route("**/api/import/**", (r) => r.abort());
   await paste(page, "lichess.org/q7ZvsdUF");
   await expect(moves(page)).toBeVisible();
+  await expect(running).toBeVisible({ timeout: 30_000 });
 });
 
 test("a Chess.com link asks for the player and month, then matches exactly", async ({ page }) => {

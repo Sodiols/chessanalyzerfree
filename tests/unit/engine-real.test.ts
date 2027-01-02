@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
-import { load, memory } from "../helpers";
+import { FAST, load, memory } from "../helpers";
 import { nodeEngine } from "../node-engine";
 import { lineToSan } from "@/domain/game";
 import { EngineAborted } from "@/features/analysis/engine/types";
@@ -17,7 +16,7 @@ describe("real engine", () => {
   it("finds the mate for Black, with the right sign, and stops at checkmate", async () => {
     const game = await load(FOOLS_MATE);
     const book = makeBook(openings as never);
-    const a = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal, inBook: book.has });
+    const a = await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal, inBook: book.has });
     expect(a.evals[3]!.lines[0]).toMatchObject({ score: { type: "mate", value: -1 }, pv: ["d8h4"] });
     expect(a.evals[4]).toMatchObject({ lines: [], terminal: { kind: "checkmate", winner: "b" } });
     expect(a.assessments[2]).toMatchObject({ label: "blunder", allowedMate: true });

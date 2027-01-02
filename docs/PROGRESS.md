@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-31. Evidence is from this machine (Windows 11, Node 24) unless noted.
+Last updated 2027-01-02. Evidence is from this machine (Windows 11, Node 24) unless noted.
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -15,7 +15,8 @@ Last updated 2026-12-31. Evidence is from this machine (Windows 11, Node 24) unl
 | M08 Training | Done | Generation, rejection reasons, schedule and time zone tests. Full loop in the browser. |
 | Plytrace brand | Done | One source for the logo (`src/config/brand.json`). Checked in the header, footer, home, sign-in, report, print, favicon at 16 px and social preview. |
 | Move badges | Done | All ten labels, four corners, both orientations, castling, en passant, underpromotion, cancelling mid-flight, reduced motion and hidden answers in a browser. Filmed frame by frame. |
-| Sound | Done, not checked on a real Safari or phone | 34 original sounds, approved by ear by the owner. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox, and in WebKit on Linux in CI. Good and forced moves sound like the piece alone. |
+| Sound | Done, not checked on a real Safari or phone | Pieces are CC0 recordings of a wooden board since 2027-01-02. Notes for quality and results are synthesized and off by default. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox, and in WebKit on Linux in CI. Good and forced moves sound like the piece alone. |
+| One automatic analysis | Done | Starts when a game is opened, at depth 16, on up to six engines. 125 half-moves in 20 to 24 s, before 91 s. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 

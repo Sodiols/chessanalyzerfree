@@ -3,12 +3,12 @@ import { RotateCcw, Search, Square, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { describePosition, formatScore, type EngineLine } from "@/domain/evaluation";
+import { describePosition, formatScore, type EngineLine, type PositionEval } from "@/domain/evaluation";
 import { explainMove, LABEL_TEXT } from "@/domain/explain";
 import { formatLine, lineToSan, terminalOf, type Game } from "@/domain/game";
 import { isError } from "@/domain/scoring";
 import { cn, messageOf } from "@/lib/utils";
-import { evalAt, type GameAnalysis } from "./analyze-game";
+import type { GameAnalysis } from "./analyze-game";
 import { EngineAborted } from "./engine/types";
 import { LABEL_LOOK, MoveMark, withoutLabel } from "./labels";
 import type { GetEngine } from "./use-game-analysis";
@@ -18,7 +18,7 @@ const CONFIDENCE = { verified: "Confirmed by a second, deeper search", single: "
 type Props = { game: Game; analysis: GameAnalysis | null; position: Position };
 
 /** The move on the board in one glance: which one, how good, and what it did. The height is fixed so stepping never moves the page. */
-export function Verdict({ game, analysis, position }: Props) {
+export function Verdict({ game, analysis, position, running }: Props & { running: boolean }) {
   const { ply, line } = position;
   const move = game.moves[ply - 1];
   const a = analysis?.assessments[ply - 1];
@@ -37,7 +37,7 @@ export function Verdict({ game, analysis, position }: Props) {
           {label && <span className={cn("text-base", LABEL_LOOK[label].tone)}>{LABEL_TEXT[label].name}</span>}
         </h2>
         <p className={cn("line-clamp-2", !a && "text-soft")}>
-          {!move ? "Step forward to replay the game, with the arrow keys or the buttons under the board." : a ? withoutLabel(explainMove(move, position.mainFens[ply - 1], a).headline, label) : `Analyze the game to see how ${move.san} compares with the alternatives.`}
+          {!move ? "Step forward to replay the game, with the arrow keys or the buttons under the board." : a ? withoutLabel(explainMove(move, position.mainFens[ply - 1], a).headline, label) : running ? "This move gets its badge when the analysis is finished." : `Analyze the game to see how ${move.san} compares with the alternatives.`}
         </p>
       </div>
     </section>
@@ -118,7 +118,7 @@ function LineRow({ title, text, action, onOpen }: { title: string; text: string;
 }
 
 /** What to play from the position on the board now. Always about the side to move, never about the move just played. */
-export function NextMove({ game, analysis, position, getEngine, busy }: { game: Game; analysis: GameAnalysis | null; position: Position; getEngine: GetEngine; busy: boolean }) {
+export function NextMove({ game, evaluated: stored, position, getEngine, busy }: { game: Game; evaluated?: PositionEval; position: Position; getEngine: GetEngine; busy: boolean }) {
   const { fen, line, ply, history } = position;
   const key = history.join(" ");
   const [live, setLive] = useState<{ key: string; lines: EngineLine[]; depth: number; done: boolean } | null>(null);
@@ -127,7 +127,6 @@ export function NextMove({ game, analysis, position, getEngine, busy }: { game: 
   useEffect(() => () => controller.current?.abort(), [key]);
 
   const terminal = terminalOf(fen);
-  const stored = line ? undefined : evalAt(analysis, ply);
   const current = live?.key === key ? live : null;
   const lines = current?.lines ?? stored?.lines ?? [];
   const depth = current?.depth ?? stored?.depth;

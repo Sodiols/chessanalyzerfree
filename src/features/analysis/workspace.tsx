@@ -24,7 +24,6 @@ import { MoveInsight, NextMove, Verdict } from "./insight";
 import { labelAt } from "./labels";
 import { Moments } from "./moments";
 import { MoveList } from "./move-list";
-import { PROFILES, type ProfileId } from "./profiles";
 import { Summary } from "./summary";
 import { useEngine, useGameAnalysis, type AnalysisState } from "./use-game-analysis";
 import { useBoardKeys, usePosition, type Position } from "./use-position";
@@ -36,9 +35,10 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
   const position = usePosition(game, initialPly);
   const [orientation, setOrientation] = useState<Side>(initialSide ?? game.playerSide ?? "w");
   const [importing, setImporting] = useState(false);
+  const [skipped, setSkipped] = useState(false);
   const getEngine = useEngine();
   const state = useGameAnalysis(game, store, getEngine);
-  const { analysis, run, outdated } = state;
+  const { analysis, run, outdated, done } = state;
   const wide = useMedia("(min-width: 1024px)");
   const [opening, setOpening] = useState<Opening | null>(null);
   const flip = useCallback(() => setOrientation(opposite), []);
@@ -55,8 +55,10 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
   }, [position.mainFens]);
 
   const { ply, line } = position;
-  const evals = run?.progress?.evals ?? analysis?.evals ?? [];
-  const value = line ? undefined : run ? run.progress?.evals[ply] : evalAt(analysis, ply);
+  // New results replace older ones position by position, so nothing on screen empties while the analysis runs.
+  const fresh = run?.progress?.evals;
+  const evals = fresh ? fresh.map((e, i) => e ?? analysis?.evals[i]) : (analysis?.evals ?? []);
+  const value = line ? undefined : (fresh?.[ply] ?? evalAt(analysis, ply));
   // A side line and an analysis from an older version say nothing about the piece on the board.
   const label = line || outdated ? undefined : labelAt(game, analysis, ply);
   const played = analysis?.assessments[ply - 1];
@@ -74,9 +76,9 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
     // The arrow is the best reply. At a turning point the badge has the board to itself, and after an error
     // the arrow would read as the move that should have been played. The reply stays in the text beside the board.
     if (line || turning) return [];
-    const best = evalAt(analysis, ply)?.lines[0]?.pv[0];
+    const best = value?.lines[0]?.pv[0];
     return best ? [{ from: best.slice(0, 2), to: best.slice(2, 4), tone: "best" }] : [];
-  }, [analysis, ply, line, turning]);
+  }, [value, line, turning]);
 
   const player = (side: Side) => {
     const p = side === "w" ? game.white : game.black;
@@ -112,18 +114,20 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
   const at = line ? line.fromPly : ply;
   const moves = <MoveList game={game} analysis={analysis} ply={at} onSelect={position.go} className={wide ? "min-h-0 flex-1" : "h-96"} />;
   const graph = evals.some(Boolean) && <EvalGraph game={game} evals={evals} assessments={run ? [] : (analysis?.assessments ?? [])} ply={at} onSelect={position.go} />;
-  const verdict = <Verdict game={game} analysis={analysis} position={position} />;
+  const verdict = <Verdict game={game} analysis={analysis} position={position} running={!!run} />;
   const why = (
     <div className="space-y-4">
       <MoveInsight game={game} analysis={analysis} position={position} />
-      <NextMove game={game} analysis={analysis} position={position} getEngine={getEngine} busy={!!run} />
+      <NextMove game={game} evaluated={value} position={position} getEngine={getEngine} busy={!!run} />
       <MoveInput fen={position.fen} onMove={position.play} />
     </div>
   );
-  const moments = analysis ? <Moments game={game} assessments={analysis.assessments} fens={position.mainFens} ply={at} onSelect={position.go} /> : <p className="p-3 text-soft">Critical moments appear here after the analysis.</p>;
-  // On a phone the analysis button leaves the main column once there is nothing left to run.
-  const settled = analysis?.status === "complete" && !outdated && !run && !state.error;
-  const details = <Details game={game} store={store} opening={opening} state={state} controls={wide || settled} onOpen={() => setImporting(true)} />;
+  const moments = analysis ? <Moments game={game} assessments={analysis.assessments} fens={position.mainFens} ply={at} onSelect={position.go} /> : <p className="p-3 text-soft">{run ? "Critical moments appear here when the analysis is finished." : "Critical moments appear here after the analysis."}</p>;
+  // On a phone the analysis status leaves the main column once there is nothing left to run.
+  const settled = done && !run;
+  // The first analysis of a game stands in front until it is finished, or until the person wants the board now.
+  const waiting = !skipped && !!run && !analysis;
+  const details = <Details game={game} store={store} opening={opening} state={state} controls={!waiting && (wide || settled)} onOpen={() => setImporting(true)} />;
 
   return (
     <>
@@ -162,7 +166,7 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
         <div className="space-y-3 py-1 pb-10">
           {board}
           {verdict}
-          {!settled && <AnalysisControls state={state} />}
+          {!settled && !waiting && <AnalysisControls state={state} />}
           <Tabs defaultValue="moves">
             <TabsList aria-label="Analysis views">
               <TabsTrigger value="moves">Moves</TabsTrigger>
@@ -187,6 +191,13 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
           </Tabs>
         </div>
       )}
+      <Dialog open={waiting} onOpenChange={() => setSkipped(true)} title="Analyzing the game" description={`${game.white.name} against ${game.black.name}`} className="max-w-md">
+        <RunProgress run={run} />
+        <p className="mt-5">Want to look around now? You get the best moves right away, and the full analysis keeps running beside the board.</p>
+        <Button variant="primary" className="mt-4 w-full" onClick={() => setSkipped(true)}>
+          Quick analyze
+        </Button>
+      </Dialog>
       <Dialog open={importing} onOpenChange={setImporting} title="Open another game" className="max-w-2xl">
         <ImportPanel onDone={() => setImporting(false)} />
       </Dialog>
@@ -221,67 +232,70 @@ function Controls({ position, flip }: { position: Position; flip: () => void }) 
   );
 }
 
-function AnalysisControls({ state }: { state: AnalysisState }) {
-  const { analysis, run, error, start, cancel, outdated, loaded } = state;
-  const [profile, setProfile] = useState<ProfileId>("quick");
+/** Rounded up, so the wait never turns out longer than it said by much. */
+const timeLeft = (seconds: number) => (seconds < 55 ? `${Math.max(10, Math.ceil(seconds / 10) * 10)} seconds` : `${Math.ceil(seconds / 60)} min`);
+
+/** How far the analysis is. Each stage goes by its own pace: confirming the key moves takes about as long as the first pass. */
+function RunProgress({ run }: { run: AnalysisState["run"] }) {
   const [now, setNow] = useState(0);
-  const running = !!run;
   useEffect(() => {
-    if (!running) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [running]);
+  }, []);
+  const p = run?.progress;
+  const confirming = p?.stage === "verifying";
+  const share = !p ? 0 : (p.done / p.total + (confirming ? 1 : 0)) / 2;
+  const seconds = run ? (now - (run.confirmingAt ?? run.startedAt)) / 1000 : 0;
+  const counted = p ? p.done - (confirming ? 1 : 0) : 0;
+  const left = p && counted > 0 && seconds > 3 ? (seconds / counted) * (p.total - p.done + (confirming ? 0 : p.total)) : null;
+  return (
+    <div className="space-y-2">
+      <p className="figures text-sm text-soft">
+        {!p ? "Starting the engine" : confirming ? `Confirming key move ${p.done} of ${p.total}` : `Position ${p.done} of ${p.total}`}
+        {left !== null && `, about ${timeLeft(left)} left`}
+      </p>
+      <Progress label="Analysis progress" value={share} />
+    </div>
+  );
+}
 
-  if (run) {
-    const p = run.progress;
-    const seconds = Math.max(0, Math.round((now - run.startedAt) / 1000));
-    const depth = p?.evals[p.ply]?.depth;
+function AnalysisControls({ state }: { state: AnalysisState }) {
+  const { analysis, run, error, start, cancel, loaded, done } = state;
+  if (run || !loaded) {
     return (
-      <div className="space-y-2" aria-live="off">
+      <div aria-live="off">
         <div className="flex items-center justify-between gap-2">
-          <p className="figures text-sm">
-            {!p ? "Starting the engine" : p.stage === "positions" ? `Position ${p.done} of ${p.total}` : `Confirming key move ${p.done} of ${p.total}`}
-            <span className="block text-soft">
-              {depth ? `Depth ${depth}, ` : ""}
-              {seconds}s
-            </span>
-          </p>
+          <p className="font-medium">Analyzing the game</p>
           <Button size="sm" onClick={cancel}>
             Cancel
           </Button>
         </div>
-        <Progress label="Analysis progress" value={!p ? 0 : p.stage === "positions" ? (0.8 * p.done) / p.total : 0.8 + (0.2 * p.done) / p.total} />
+        <RunProgress run={run} />
       </div>
     );
   }
-  const chosen = PROFILES[analysis?.status === "partial" ? analysis.profile : profile];
-  const done = analysis?.status === "complete" && !outdated;
   const depths = analysis?.evals.filter((e) => e && !e.terminal).map((e) => e!.depth) ?? [];
   const early = analysis?.evals.filter((e) => e && !e.reachedTarget).length ?? 0;
+  if (done) {
+    return (
+      <p className="figures text-sm text-soft">
+        Analysis complete{depths.length > 0 && `, depth ${Math.min(...depths)}${Math.max(...depths) > Math.min(...depths) ? ` to ${Math.max(...depths)}` : ""}`}.{early > 0 && ` ${early} positions hit the time limit first.`}
+      </p>
+    );
+  }
+  const partial = analysis?.status === "partial";
   return (
     <div className="space-y-3">
-      {analysis?.status === "partial" && <Notice>This analysis was stopped after {depths.length} of {analysis.evals.length} positions. Continuing reuses the finished ones.</Notice>}
-      {outdated && <Notice>This analysis was made by an earlier version. Analyze again for current labels.</Notice>}
-      {error && <Notice tone="error">{error} Finished positions are kept.</Notice>}
-      <div className="flex gap-2">
-        <Select label="Analysis depth" hideLabel className="min-w-0 flex-1" value={profile} onChange={(e) => setProfile(e.target.value as ProfileId)}>
-          {Object.values(PROFILES).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-        <Button variant={done ? "secondary" : "primary"} disabled={!loaded} onClick={() => void start(analysis?.status === "partial" ? analysis.profile : profile)}>
-          {analysis?.status === "partial" ? "Continue" : done ? "Analyze again" : "Analyze game"}
-        </Button>
-      </div>
-      {!done && <p className="text-sm text-soft">{chosen.hint}</p>}
-      {done && depths.length > 0 && (
-        <p className="figures text-sm text-soft">
-          {PROFILES[analysis.profile].name} analysis, completed depth {Math.min(...depths)}
-          {Math.max(...depths) > Math.min(...depths) && ` to ${Math.max(...depths)}`}.{early > 0 && ` ${early} positions hit the time limit first.`}
-        </p>
+      {error ? (
+        <Notice tone="error">{error} Finished positions are kept.</Notice>
+      ) : partial ? (
+        <Notice>This analysis was stopped after {depths.length} of {analysis.evals.length} positions. Continuing reuses the finished ones.</Notice>
+      ) : (
+        <Notice>{analysis ? "These labels come from an earlier, simpler analysis." : "This game has not been analyzed yet."}</Notice>
       )}
+      <Button variant="primary" className="w-full" onClick={() => void start()}>
+        {error ? "Try again" : partial ? "Continue" : "Analyze game"}
+      </Button>
     </div>
   );
 }

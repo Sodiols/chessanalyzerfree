@@ -33,7 +33,7 @@ export function labelled(name: FixtureName, id = `fixture:${name}`): { game: Gam
     game,
     analysis: {
       gameId: id,
-      profile: "quick",
+      profile: "standard",
       engineBuild: engine.build,
       evalVersion: EVAL_VERSION,
       status: "complete",

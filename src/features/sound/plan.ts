@@ -1,12 +1,12 @@
 import { Chess } from "chess.js";
-import { ARRIVE, FLIGHT_MS, PIECE_MS } from "@/components/flight";
+import { ARRIVE, FLIGHT_MS, PIECE_MS, TOUCH_MS } from "@/components/flight";
 import { uciToMove, type Game, type Side } from "@/domain/game";
 import type { Label } from "@/domain/scoring";
 import { LABEL_LOOK } from "@/features/analysis/labels";
 import type { Cue, SoundId } from "./manager";
 
 /** When a move made on screen should be heard. A dropped piece, or a board without movement, has landed already. */
-export const landing = (dropped = false) => (dropped || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : PIECE_MS);
+export const landing = (dropped = false) => (dropped || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : TOUCH_MS);
 
 /** One physical sound per move. The most telling thing about the move wins. */
 export function pieceSound(fenBefore: string, uci: string): SoundId | null {
@@ -59,7 +59,7 @@ export type Moment = {
  */
 export function plan({ piece, label, missed, result, landed, still }: Moment): Cue[] {
   const land = landed || still ? 0 : PIECE_MS;
-  const cues: Cue[] = piece ? [{ sound: piece, at: land }] : [];
+  const cues: Cue[] = piece ? [{ sound: piece, at: landed || still ? 0 : TOUCH_MS }] : [];
   const mark = piece === "mate" ? null : markSound(label, missed);
   let end = land + (piece === "mate" ? 1150 : 450);
   if (mark && label) {

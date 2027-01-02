@@ -10,7 +10,7 @@ export default function MethodPage() {
   return (
     <Prose title="How analysis works" intro="What the numbers and labels mean, and where they stop being reliable.">
       <h2>The engine</h2>
-      <p>Your browser runs {engine.name}. Quick aims for depth 12 and Standard for depth 16. A time limit protects slower devices, so the depth that was really reached is always shown. Moves that look like errors or exceptional choices are searched a second time, deeper, with the played move and the alternatives given the same effort.</p>
+      <p>Your browser runs {engine.name}. The analysis starts when you open a game and aims for depth 16. A time limit protects slower devices, so the depth that was really reached is always shown. Moves that look like errors or exceptional choices are searched a second time, deeper, with the played move and the alternatives given the same effort.</p>
       <h2>Expected score</h2>
       <p>An evaluation becomes an expected score between 0 and 1 with a fixed curve: an even position is 0.5, and being two pawns ahead is about 0.68. The curve comes from published Lichess data on games between people. It is a practical guide, not the odds of you winning this game.</p>
       <h2>Labels</h2>

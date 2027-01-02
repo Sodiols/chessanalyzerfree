@@ -1,11 +1,12 @@
-// Synthesizes every sound in Plytrace from scratch: struck wood, wooden bars, paper and moving air. No samples are used.
-// Writes public/sounds/v1/*.flac and src/config/sounds.json. Needs ffmpeg. Run with `npm run sounds:build`.
+// Makes every sound in Plytrace. The pieces are recordings of a real wooden board (data/sounds, CC0). The optional sounds for
+// move quality, results and training are synthesized: wooden bars, paper and moving air.
+// Writes public/sounds/v2/*.flac and src/config/sounds.json. Needs ffmpeg. Run with `npm run sounds:build`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { ARRIVE, FLIGHT_MS, travelled } from "../src/components/flight.ts";
 
 const SR = 44100;
-const OUT = "public/sounds/v1";
+const OUT = "public/sounds/v2";
 const TAU = Math.PI * 2;
 let seed = 1;
 const random = () => {
@@ -91,24 +92,48 @@ function room(dry, amount) {
   return out;
 }
 
+/** A recording, cut so that it begins with the contact itself. */
+const record = (name) => {
+  const raw = execFileSync("ffmpeg", ["-v", "error", "-nostdin", "-i", `data/sounds/${name}.mp3`, "-f", "f32le", "-ac", "1", "-ar", String(SR), "-"]);
+  const all = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+  const peak = all.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const start = Math.max(0, all.findIndex((v) => Math.abs(v) > peak * 0.05) - 30);
+  return all.subarray(start).map((v) => v / peak);
+};
+const TAPE = { placement: record("placement"), capture: record("capture"), board: record("board-start") };
+/** Plays a recording. A higher speed is a lighter piece, a lower one a heavier piece. `soft` takes the edge off. */
+function tape(out, at, name, { gain = 1, speed = 1, soft = 0 } = {}) {
+  const source = TAPE[name];
+  const start = Math.round(at * SR);
+  let smooth = 0;
+  for (let i = 0; start + i < out.length; i++) {
+    const x = i * speed;
+    const k = Math.floor(x);
+    if (k + 1 >= source.length) break;
+    const v = source[k] + (source[k + 1] - source[k]) * (x - k);
+    smooth += (1 - soft) * (v - smooth);
+    out[start + i] += gain * smooth;
+  }
+}
+
 const N = { A2: 110, D3: 146.83, F3: 174.61, G3: 196, A3: 220, Bb3: 233.08, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392, Gs4: 415.3, A4: 440, B4: 493.88, Cs5: 554.37, D5: 587.33, E5: 659.26, Fs5: 739.99, A5: 880, D6: 1174.66 };
 const HIT = (FLIGHT_MS * ARRIVE) / 1000;
 
 /**
- * [category, seconds, loudness in dB (loudest 40 ms), seconds from the start to the moment that must meet the picture, draw]
+ * [category, seconds, loudness in dB (loudest 40 ms, or the peak of a recording), seconds from the start to the moment that must meet the picture, draw]
  */
 const SOUNDS = {
-  // Pieces
-  move: ["board", 0.4, -20, 0, (o) => (wood(o, 0, { weight: 0.38, hard: 0.62 }), wood(o, 0.021, { gain: 0.13, weight: 0.2, hard: 0.5 }))],
-  capture: ["board", 0.5, -17.5, 0, (o) => (wood(o, 0, { weight: 0.85, hard: 0.85 }), wood(o, 0.034, { gain: 0.34, weight: 0.3, hard: 0.75 }), wood(o, 0.092, { gain: 0.12, weight: 0.15, hard: 0.5 }))],
-  castle: ["board", 0.5, -19, 0, (o) => (wood(o, 0, { weight: 0.55, hard: 0.6 }), wood(o, 0.088, { gain: 0.85, weight: 0.32, hard: 0.7 }))],
-  check: ["board", 0.75, -17.5, 0, (o) => (wood(o, 0, { weight: 0.6, hard: 0.95 }), bar(o, 0.028, N.E5, { gain: 0.5, decay: 0.16, hard: 0.7 }), bar(o, 0.03, N.B4, { gain: 0.3, decay: 0.14, hard: 0.5 }))],
-  mate: ["board", 1.9, -15.5, 0, (o) => (wood(o, 0, { gain: 1.25, weight: 0.95, hard: 0.95 }), wood(o, 0.046, { gain: 0.3, weight: 0.5, hard: 0.6 }), [[0.11, N.D3, 0.7], [0.115, N.A3, 0.55], [0.12, N.D4, 0.6], [0.225, N.A4, 0.42], [0.34, N.D5, 0.5]].forEach(([t, f, g]) => bar(o, t, f, { gain: g, decay: 0.55, hard: 0.45 })))],
-  enPassant: ["board", 0.45, -19.5, 0, (o) => (wood(o, 0, { weight: 0.4, hard: 0.7 }), wood(o, 0.062, { gain: 0.5, weight: 0.12, hard: 0.55 }))],
-  promote: ["board", 1.0, -18, 0, (o) => (wood(o, 0, { gain: 0.85, weight: 0.45, hard: 0.6 }), [N.D4, N.A4, N.D5, N.Fs5].forEach((f, i) => bar(o, 0.07 + i * 0.066, f, { gain: 0.42 + i * 0.05, decay: 0.24 + i * 0.05, hard: 0.5 })))],
-  illegal: ["board", 0.3, -23, 0, (o) => (wood(o, 0, { gain: 0.8, weight: 0.7, hard: 0.06 }), wood(o, 0.075, { gain: 0.6, weight: 0.9, hard: 0.04 }))],
-  lift: ["board", 0.16, -33, 0, (o) => (air(o, 0, 0.09, (t) => [0.5 * Math.sin(Math.PI * Math.min(1, t / 0.09)) ** 2, 900 + 9000 * t, 1.1]), wood(o, 0.004, { gain: 0.16, weight: 0.05, hard: 0.35 }))],
-  putBack: ["board", 0.3, -26, 0, (o) => wood(o, 0, { weight: 0.3, hard: 0.16 })],
+  // Pieces: short and dry, nothing but wood.
+  move: ["board", 0.13, -4, 0, (o) => tape(o, 0, "placement")],
+  capture: ["board", 0.24, -2.5, 0, (o) => tape(o, 0, "capture")],
+  castle: ["board", 0.26, -4, 0, (o) => (tape(o, 0, "placement"), tape(o, 0.1, "placement", { gain: 0.9, speed: 1.06 }))],
+  check: ["board", 0.2, -3, 0, (o) => (tape(o, 0, "placement", { speed: 1.12 }), tape(o, 0.055, "placement", { gain: 0.7, speed: 1.3 }))],
+  mate: ["board", 0.4, -2.5, 0, (o) => (tape(o, 0, "capture", { speed: 0.88 }), tape(o, 0.12, "placement", { gain: 0.6, speed: 0.85 }))],
+  enPassant: ["board", 0.24, -3, 0, (o) => tape(o, 0, "capture", { speed: 1.07 })],
+  promote: ["board", 0.24, -4, 0, (o) => (tape(o, 0, "placement"), tape(o, 0.085, "placement", { gain: 0.85, speed: 1.22 }))],
+  illegal: ["board", 0.24, -11, 0, (o) => (tape(o, 0, "placement", { speed: 0.72, soft: 0.8 }), tape(o, 0.075, "placement", { gain: 0.8, speed: 0.66, soft: 0.8 }))],
+  putBack: ["board", 0.13, -8, 0, (o) => tape(o, 0, "placement", { speed: 0.97, soft: 0.25 })],
+  start: ["board", 0.6, -7, 0, (o) => tape(o, 0, "board")],
 
   // Results
   victory: ["results", 2.3, -17, 0, (o) => (wood(o, 0, { gain: 0.45, weight: 0.6, hard: 0.3 }), [[0, N.D4], [0.13, N.Fs4], [0.26, N.A4], [0.42, N.D5]].forEach(([t, f]) => bar(o, t, f, { gain: 0.62, decay: 0.42, hard: 0.5 })), [N.D3, N.A3, N.Fs5, N.A5].forEach((f, i) => bar(o, 0.6 + i * 0.012, f, { gain: [0.6, 0.42, 0.42, 0.24][i], decay: 0.7, hard: 0.35 })))],
@@ -117,7 +142,6 @@ const SOUNDS = {
   stalemate: ["results", 1.5, -20, 0, (o) => ([0, 0.15, 0.3].forEach((t, i) => bar(o, t, N.E4, { gain: 0.55 - i * 0.13, decay: 0.1, hard: 0.3 })), wood(o, 0.48, { gain: 0.35, weight: 0.8, hard: 0.05 }), bar(o, 0.48, N.A3, { gain: 0.35, decay: 0.4, hard: 0.1 }))],
   resignation: ["results", 1.1, -20, 0, (o) => [[0, 1, 0.7], [0.19, 0.5, 0.45], [0.31, 0.33, 0.4], [0.39, 0.23, 0.35], [0.445, 0.16, 0.3], [0.482, 0.11, 0.3], [0.508, 0.07, 0.25]].forEach(([t, g, h]) => wood(o, t, { gain: g, weight: 0.5, hard: h }))],
   timeout: ["results", 1.0, -20.5, 0, (o) => ([0, 0.16, 0.32].forEach((t) => (burst(o, t, 4600, 0.0016, 0.55, 2), mode(o, t, 2350, 0.005, 0.25), wood(o, t, { gain: 0.14, weight: 0.05, hard: 0.5 }))), wood(o, 0.5, { gain: 0.95, weight: 0.5, hard: 0.7 }), burst(o, 0.5, 2600, 0.006, 0.4))],
-  start: ["results", 1.0, -21.5, 0, (o) => (wood(o, 0, { gain: 0.6, weight: 0.35, hard: 0.5 }), wood(o, 0.11, { gain: 0.6, weight: 0.3, hard: 0.55 }), bar(o, 0.24, N.D4, { gain: 0.4, decay: 0.3, hard: 0.3 }), bar(o, 0.25, N.A4, { gain: 0.34, decay: 0.34, hard: 0.3 }))],
   complete: ["results", 1.6, -20, 0, (o) => (wood(o, 0, { gain: 0.35, weight: 0.6, hard: 0.25 }), [[0, N.A3], [0.2, N.D4], [0.21, N.G4]].forEach(([t, f]) => bar(o, t, f, { gain: 0.5, decay: 0.5, hard: 0.25 })))],
 
   // Move quality. Quieter than the piece they follow, except for Brilliant.
@@ -167,14 +191,16 @@ for (const [index, [id, [category, length, loudness, impact, draw]]] of Object.e
   seed = 1000 + index;
   const dry = new Float64Array(Math.round(length * SR));
   draw(dry);
-  const wet = room(dry, category === "results" || id === "mate" || id === "brilliant" ? 1 : 0.6);
+  const wet = category === "board" ? dry : room(dry, category === "results" || id === "brilliant" ? 1 : 0.6);
   let level = 0;
   const window = Math.round(0.04 * SR);
   for (let i = 0, sum = 0; i < wet.length; i++) {
     sum += wet[i] ** 2 - (i >= window ? wet[i - window] ** 2 : 0);
     level = Math.max(level, Math.sqrt(Math.max(0, sum) / window));
   }
-  const gain = 10 ** ((loudness + 5) / 20) / level;
+  // Recordings keep their own shape, so for them the number is the highest peak and nothing is limited.
+  const recorded = category === "board";
+  const gain = 10 ** ((recorded ? loudness : loudness + 5) / 20) / (recorded ? wet.reduce((m, v) => Math.max(m, Math.abs(v)), 0) : level);
   // Nothing is stored below -66 dB, where the tail can no longer be heard.
   let end = wet.length;
   while (Math.abs(wet[end - 1] * gain) < 0.0005) end--;
@@ -183,8 +209,8 @@ for (const [index, [id, [category, length, loudness, impact, draw]]] of Object.e
   for (let i = 0; i < end; i++) {
     // Rounds off the few samples above -3 dB, so nothing ever clips.
     const x = wet[i] * gain;
-    const soft = Math.abs(x) < 0.5 ? x : Math.sign(x) * (0.5 + 0.21 * Math.tanh((Math.abs(x) - 0.5) / 0.21));
-    const y = soft * Math.min(1, (end - 1 - i) / (0.03 * SR));
+    const soft = recorded || Math.abs(x) < 0.5 ? x : Math.sign(x) * (0.5 + 0.21 * Math.tanh((Math.abs(x) - 0.5) / 0.21));
+    const y = soft * Math.min(1, (end - 1 - i) / ((recorded ? 0.008 : 0.03) * SR));
     peak = Math.max(peak, Math.abs(y));
     pcm.writeInt16LE(Math.round(y * 32767), i * 2);
   }
@@ -193,4 +219,4 @@ for (const [index, [id, [category, length, loudness, impact, draw]]] of Object.e
   catalogue[id] = { category, ms: Math.round((end / SR) * 1000), impact: Math.round(impact * 1000), ...(id === "brilliant" && { gain: 1.6 }) };
   if (process.argv.includes("--report")) console.log(id.padEnd(12), category.padEnd(9), `${length}s`.padEnd(6), `peak ${(20 * Math.log10(peak)).toFixed(1)} dB`);
 }
-writeFileSync("src/config/sounds.json", `${JSON.stringify({ directory: "/sounds/v1", sounds: catalogue }, null, 2)}\n`);
+writeFileSync("src/config/sounds.json", `${JSON.stringify({ directory: "/sounds/v2", sounds: catalogue }, null, 2)}\n`);

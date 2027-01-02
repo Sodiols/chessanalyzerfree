@@ -47,7 +47,7 @@ for (const [index, scene] of SCENES.entries()) {
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
     await tap(page);
-    await listen(page);
+    await listen(page, false);
     await openFixture(page, scene.fixture, `&ply=${scene.ply - 1}`);
     if (scene.retry) {
       await page.goto(page.url().replace("/analyzer?", "/training/retry?").replace(/ply=\d+/, `ply=${scene.ply}`));

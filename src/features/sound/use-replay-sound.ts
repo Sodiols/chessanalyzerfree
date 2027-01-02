@@ -5,7 +5,7 @@ import { terminalOf } from "@/domain/game";
 import type { Label } from "@/domain/scoring";
 import { sounds } from "./manager";
 import { pieceSound, plan, praiseOnce, resultSound } from "./plan";
-import { PIECE_MS } from "@/components/flight";
+import { TOUCH_MS } from "@/components/flight";
 
 /** Turns what the person did into sound. It answers to actions only, never to a render, a resize or the engine. */
 export function useReplaySound({ game, position, label, missed, still }: { game: Game; position: Position; label?: Label; missed: boolean; still: boolean }) {
@@ -23,7 +23,7 @@ export function useReplaySound({ game, position, label, missed, still }: { game:
   useEffect(() => {
     if (heard.current === action) return;
     heard.current = action;
-    const land = still || action.landed ? 0 : PIECE_MS;
+    const land = still || action.landed ? 0 : TOUCH_MS;
     switch (action.kind) {
       case "none":
         return;

@@ -3,9 +3,8 @@ import { Chess } from "chess.js";
 import { positionsOf, uciToMove } from "@/domain/game";
 import { analyzeGame, cacheKey, cachedSearch } from "@/features/analysis/analyze-game";
 import { EngineAborted, EngineFailure, type ChessEngine, type SearchRequest, type SearchResult } from "@/features/analysis/engine/types";
-import { PROFILES } from "@/features/analysis/profiles";
 import { makeBook } from "@/features/openings/book";
-import { load, memory } from "../helpers";
+import { FAST, load, memory } from "../helpers";
 import openings from "@/features/openings/openings.json";
 import { REPETITION } from "../fixtures/games";
 
@@ -38,21 +37,44 @@ describe("game analysis", () => {
     const cache = memory();
     const abort = new AbortController();
     const engine = new ScriptedEngine((r, n) => (n === 4 && abort.abort(), firstMove(r)));
-    const partial = await analyzeGame({ engine, cache, game, profile: PROFILES.quick, signal: abort.signal, inBook: none });
+    const partial = await analyzeGame({ engine, cache, game, profile: FAST, signal: abort.signal, inBook: none });
     expect(partial.status).toBe("partial");
     expect(partial.evals.filter(Boolean)).toHaveLength(4);
     expect(partial.evals[5]).toBeUndefined();
     expect(partial.assessments[6]).toMatchObject({ loss: null, label: null });
     const again = new ScriptedEngine(firstMove);
-    const full = await analyzeGame({ engine: again, cache, game, profile: PROFILES.quick, signal: new AbortController().signal, inBook: none });
+    const full = await analyzeGame({ engine: again, cache, game, profile: FAST, signal: new AbortController().signal, inBook: none });
     expect(full.status).toBe("complete");
     expect(again.calls).toHaveLength(5);
+  });
+
+  it("shares the work between engines and comes to the same result", async () => {
+    const game = await load(REPETITION);
+    const settings = { game, profile: FAST, inBook: none };
+    const alone = await analyzeGame({ ...settings, engine: new ScriptedEngine(firstMove), cache: memory(), signal: new AbortController().signal });
+    const team = [new ScriptedEngine(firstMove), new ScriptedEngine(firstMove), new ScriptedEngine(firstMove)];
+    const seen: number[] = [];
+    const together = await analyzeGame({ ...settings, engine: team[0], helpers: team.slice(1), cache: memory(), signal: new AbortController().signal, onProgress: (p) => p.stage === "positions" && seen.push(p.done) });
+    expect({ ...together, updatedAt: "" }).toEqual({ ...alone, updatedAt: "" });
+    expect(team.every((e) => e.calls.length > 0)).toBe(true);
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it("loses nothing when a helper breaks, and reports it when the main engine does", async () => {
+    const game = await load(REPETITION);
+    const broken = () => new ScriptedEngine(() => { throw new EngineFailure("no memory"); });
+    const main = new ScriptedEngine(firstMove);
+    const signal = new AbortController().signal;
+    const result = await analyzeGame({ engine: main, helpers: [broken(), broken()], cache: memory(), game, profile: FAST, signal, inBook: none });
+    expect(result.status).toBe("complete");
+    expect(result.evals.every(Boolean)).toBe(true);
+    await expect(analyzeGame({ engine: broken(), helpers: [new ScriptedEngine(firstMove)], cache: memory(), game, profile: FAST, signal, inBook: none })).rejects.toBeInstanceOf(EngineFailure);
   });
 
   it("sends the whole history so repetitions are visible, and caches them separately", async () => {
     const game = await load(REPETITION);
     const engine = new ScriptedEngine(firstMove);
-    await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal: new AbortController().signal, inBook: none });
+    await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal: new AbortController().signal, inBook: none });
     expect(engine.calls).toHaveLength(9);
     expect(engine.calls[8].moves).toHaveLength(8);
   });

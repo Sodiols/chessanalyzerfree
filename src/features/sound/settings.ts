@@ -13,12 +13,14 @@ export const DEFAULTS: SoundSettings = {
   on: true,
   volume: 65,
   board: { on: true, volume: 85 },
-  marks: { on: true, volume: 60 },
-  results: { on: true, volume: 70 },
+  // Only wood by default, as on other chess sites. Notes for quality and results are there for those who want them.
+  marks: { on: false, volume: 60 },
+  results: { on: false, volume: 70 },
   training: { on: true, volume: 65 },
 };
 
-const KEY = "plytrace:sound";
+/** The number goes up when the defaults change so much that an older choice no longer fits. */
+const KEY = "plytrace:sound:2";
 const listeners = new Set<() => void>();
 let current: SoundSettings | null = null;
 

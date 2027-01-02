@@ -114,7 +114,7 @@ function Stats({ games }: { games: OwnGame[] }) {
 
       <Section title="Accuracy" sample={`${accurate.length} of ${plural(games.length, "game")} with enough analyzed moves`}>
         {accurate.length === 0 ? (
-          <p className="text-soft">Analyze a game to see your accuracy. It needs at least five scored moves.</p>
+          <p className="text-soft">Open a game to have it analyzed. Accuracy needs at least five scored moves.</p>
         ) : (
           <>
             <p className="figures">

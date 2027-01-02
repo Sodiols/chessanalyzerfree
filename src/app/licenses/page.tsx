@@ -25,7 +25,9 @@ export default function LicensesPage() {
         <li>Lucide icons, ISC license.</li>
       </ul>
       <h2>Sounds</h2>
-      <p>Every sound was made for {site.name}. They are calculated by a script in this project and contain no recordings or samples.</p>
+      <p>
+        The pieces are real recordings on a wooden board by <a href="https://freesound.org/people/el_boss/">el_boss</a>, released to the public domain under CC0 1.0. All other sounds were made for {site.name}.
+      </p>
       <h2>Software</h2>
       <p>chess.js (BSD-2-Clause). Next.js, React, Radix UI, Recharts, Tailwind CSS, Zod and the Supabase client (MIT). idb (ISC).</p>
       <h2>Independence</h2>

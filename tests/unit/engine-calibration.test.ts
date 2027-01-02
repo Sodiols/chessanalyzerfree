@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
-import { load, memory } from "../helpers";
+import { FAST, load, memory } from "../helpers";
 import { nodeEngine } from "../node-engine";
 import { summarize } from "@/domain/scoring";
 import judgments from "../fixtures/lichess-q7ZvsdUF.judgments.json";
@@ -15,7 +14,7 @@ describe("calibration against an independent analysis", () => {
   it("agrees with Lichess on the serious errors of a real game", { timeout: 90_000 }, async () => {
     const game = await load(readFileSync("tests/fixtures/lichess-q7ZvsdUF.pgn", "utf8"));
     const t = performance.now();
-    const a = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal, inBook: () => false });
+    const a = await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal, inBook: () => false });
     expect(a.status).toBe("complete");
     const label = (ply: number) => a.assessments[ply - 1].label;
     const theirs = judgments.judgments.filter((j) => j.name !== "Inaccuracy");

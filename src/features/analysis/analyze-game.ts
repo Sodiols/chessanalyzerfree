@@ -71,6 +71,8 @@ export function assessAll(game: Game, fens: string[], evals: (PositionEval | und
 
 export type AnalyzeOptions = {
   engine: ChessEngine;
+  /** More engines that share the work. Losing one of them only makes the analysis slower. */
+  helpers?: ChessEngine[];
   cache: EvalCache;
   game: Game;
   profile: Profile;
@@ -79,41 +81,68 @@ export type AnalyzeOptions = {
   onProgress?: (progress: AnalysisProgress) => void;
 };
 
+/** Every engine takes the next item as soon as it is free. */
+async function share<T>(engine: ChessEngine, helpers: ChessEngine[], signal: AbortSignal, items: T[], search: (engine: ChessEngine, item: T) => Promise<void>) {
+  const left = [...items];
+  const work = async (e: ChessEngine) => {
+    while (left.length) {
+      if (signal.aborted) throw new EngineAborted();
+      const item = left.shift()!;
+      try {
+        await search(e, item);
+      } catch (error) {
+        if (e === engine || error instanceof EngineAborted) {
+          left.length = 0;
+          throw error;
+        }
+        // For example a phone without memory for one more engine. Its item goes back and it takes no more.
+        left.unshift(item);
+        return;
+      }
+    }
+  };
+  await Promise.all([engine, ...helpers].map(work));
+  // A helper may have given its item back after the main engine ran out of work.
+  await work(engine);
+}
+
 /**
  * Pass 1 searches every position once with a single line. Pass 2 returns to the moves that look like errors,
  * sacrifices or only-moves and searches the alternatives and the played move from the same root to the same budget.
  * Cancelling returns what is finished. Finished searches are cached, so running again continues from there.
  */
 export async function analyzeGame(options: AnalyzeOptions): Promise<GameAnalysis> {
-  const { engine, cache, game, profile, signal, inBook, onProgress } = options;
+  const { engine, helpers = [], cache, game, profile, signal, inBook, onProgress } = options;
   const fens = positionsOf(game.startFen, game.moves);
   const ucis = game.moves.map((m) => m.uci);
   const evals: (PositionEval | undefined)[] = new Array(fens.length).fill(undefined);
   const verifications: Verification[] = [];
   let status: GameAnalysis["status"] = "complete";
-  engine.newGame();
+  for (const e of [engine, ...helpers]) e.newGame();
 
   try {
-    for (let ply = 0; ply < fens.length; ply++) {
-      if (signal.aborted) throw new EngineAborted();
+    let done = 0;
+    await share(engine, helpers, signal, [...fens.keys()], async (e, ply) => {
       const terminal = terminalOf(fens[ply]);
       evals[ply] = terminal
         ? { ply, depth: 0, reachedTarget: true, lines: [], terminal }
-        : toEval(ply, await cachedSearch(engine, cache, { startFen: game.startFen, moves: ucis.slice(0, ply), depth: profile.depth, moveTimeMs: profile.moveTimeMs, multiPv: 1, signal }));
-      onProgress?.({ stage: "positions", done: ply + 1, total: fens.length, ply, evals: [...evals] });
-    }
+        : toEval(ply, await cachedSearch(e, cache, { startFen: game.startFen, moves: ucis.slice(0, ply), depth: profile.depth, moveTimeMs: profile.moveTimeMs, multiPv: 1, signal }));
+      onProgress?.({ stage: "positions", done: ++done, total: fens.length, ply, evals: [...evals] });
+    });
 
     const keys = keyPlies(game, fens, evals, inBook, profile.verify.max);
-    for (const [index, ply] of keys.entries()) {
-      if (signal.aborted) throw new EngineAborted();
+    done = 0;
+    await share(engine, helpers, signal, keys, async (e, ply) => {
       const root = { startFen: game.startFen, moves: ucis.slice(0, ply - 1), depth: profile.verify.depth, moveTimeMs: profile.verify.moveTimeMs, signal };
-      const top = await cachedSearch(engine, cache, { ...root, multiPv: profile.verify.lines });
+      const top = await cachedSearch(e, cache, { ...root, multiPv: profile.verify.lines });
       const uci = ucis[ply - 1];
       const listed = top.lines.find((l) => l.pv[0] === uci);
-      const played = listed ?? (await cachedSearch(engine, cache, { ...root, multiPv: 1, searchMoves: [uci] })).lines[0];
+      const played = listed ?? (await cachedSearch(e, cache, { ...root, multiPv: 1, searchMoves: [uci] })).lines[0];
       if (played && top.lines.length) verifications.push({ ply, depth: Math.min(top.depth, played.depth), lines: top.lines, played });
-      onProgress?.({ stage: "verifying", done: index + 1, total: keys.length, ply, evals: [...evals] });
-    }
+      onProgress?.({ stage: "verifying", done: ++done, total: keys.length, ply, evals: [...evals] });
+    });
+    // They finish in any order. Saved and shared results keep the order of the game.
+    verifications.sort((a, b) => a.ply - b.ply);
   } catch (error) {
     if (!(error instanceof EngineAborted)) throw error;
     status = "partial";

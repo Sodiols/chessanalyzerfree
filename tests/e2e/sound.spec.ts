@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { ARRIVE, FLIGHT_MS, PIECE_MS } from "../../src/components/flight";
+import { ARRIVE, FLIGHT_MS, TOUCH_MS } from "../../src/components/flight";
 import catalogue from "../../src/config/sounds.json" with { type: "json" };
 import { FOOLS_MATE } from "../fixtures/games";
 import { heard, listen, take } from "./listen";
@@ -41,7 +41,7 @@ test("the Brilliant landing is heard when it is seen", async ({ page }) => {
     const list = await heard(page);
     const brilliant = list.findLast((h) => h.sound === "brilliant")!;
     const capture = list.findLast((h) => h.sound === "capture")!;
-    offsets.push({ sound: brilliant.at + catalogue.sounds.brilliant.impact + brilliant.lag - (start + FLIGHT_MS * ARRIVE), piece: capture.at + capture.lag - (capture.asked + PIECE_MS) });
+    offsets.push({ sound: brilliant.at + catalogue.sounds.brilliant.impact + brilliant.lag - (start + FLIGHT_MS * ARRIVE), piece: capture.at + capture.lag - (capture.asked + TOUCH_MS) });
     await page.keyboard.press("ArrowLeft");
   }
   test.info().annotations.push({ type: "sync", description: JSON.stringify(offsets) });
@@ -95,7 +95,7 @@ test("rerenders, resizing, flipping, reloading and the engine make no sound", as
   expect(await take(page)).toEqual([]);
 });
 
-test("dragging lifts, returns, refuses and lands", async ({ page }) => {
+test("dragging returns, refuses and lands", async ({ page }) => {
   await listen(page);
   await openFixture(page, "labels");
   await loaded(page);
@@ -110,16 +110,16 @@ test("dragging lifts, returns, refuses and lands", async ({ page }) => {
     await page.mouse.up();
   };
   await drag("e2", "e5");
-  expect(await take(page)).toEqual(["lift", "illegal"]);
+  expect(await take(page)).toEqual(["illegal"]);
   await drag("e2", "e2");
   const b = (await page.locator('[data-square="e2"]').boundingBox())!;
   await page.mouse.move(b.x + 20, b.y + 20);
   await page.mouse.down();
   await page.mouse.move(b.x + 34, b.y + 34, { steps: 4 });
   await page.mouse.up();
-  expect(await take(page)).toEqual(["lift", "putBack"]);
+  expect(await take(page)).toEqual(["putBack"]);
   await drag("e2", "e4");
-  expect(await take(page)).toEqual(["lift", "move", "book"]);
+  expect(await take(page)).toEqual(["move", "book"]);
 });
 
 test("the end of a game is told from the player's side", async ({ page }) => {
@@ -164,9 +164,13 @@ test("training stays silent about the answer until a move is played", async ({ p
 });
 
 test("sound settings: every preview, volumes, mute and defaults survive a reload", async ({ page }) => {
-  await listen(page);
+  await listen(page, false);
   await page.goto("/settings");
   await expect(page.getByLabel("Master volume")).toHaveValue("65");
+  for (const name of [/^Move classifications/, /^Game results/]) {
+    await expect(page.getByRole("checkbox", { name })).not.toBeChecked();
+    await page.getByRole("checkbox", { name }).check();
+  }
   for (const summary of await page.getByText("Hear each one").all()) await summary.click();
   const names = page.locator("details button");
   await expect(names).toHaveCount(Object.keys(catalogue.sounds).length);
@@ -184,6 +188,7 @@ test("sound settings: every preview, volumes, mute and defaults survive a reload
   await expect(page.getByRole("checkbox", { name: /^Training/ })).not.toBeChecked();
   await page.getByRole("button", { name: "Restore defaults" }).click();
   await expect(page.getByLabel("Chess pieces volume")).toHaveValue("85");
+  await expect(page.getByRole("checkbox", { name: /^Move classifications/ })).not.toBeChecked();
 
   await openFixture(page, "labels");
   await page.getByRole("button", { name: "Mute sounds" }).click();
@@ -194,7 +199,19 @@ test("sound settings: every preview, volumes, mute and defaults survive a reload
   await page.getByRole("button", { name: "Turn sounds on" }).click();
   await loaded(page);
   await next(page).click();
-  expect(await take(page)).toEqual(["move", "book"]);
+  expect(await take(page), "only the piece, as long as nobody asks for more").toEqual(["move"]);
+});
+
+test("without any settings a whole game is nothing but wood", async ({ page }) => {
+  await listen(page, false);
+  await openFixture(page, "labels", "&ply=6");
+  await loaded(page);
+  await next(page).click();
+  expect(await take(page)).toEqual(["capture"]);
+  await next(page).click();
+  expect(await take(page)).toEqual(["capture"]);
+  await page.getByRole("button", { name: "Last position" }).click();
+  expect(await take(page, 1500)).toEqual(["castle"]);
 });
 
 test("a browser that cannot decode or open audio still plays the game @core", async ({ page }) => {

@@ -151,7 +151,7 @@ export function Training() {
       <EmptyState title="Nothing to train yet" action={<Button asChild variant="primary"><Link href="/analyzer">Import a game</Link></Button>}>
         {unassigned
           ? "Exercises come from your own mistakes, so the app needs to know which side you played. Open an analyzed game and choose your side under the game details."
-          : "Exercises are made from your own confirmed mistakes. Import a game you played, choose your side and analyze it."}
+          : "Exercises are made from your own confirmed mistakes. Import a game you played and choose your side. It is analyzed when you open it."}
       </EmptyState>
     );
   }

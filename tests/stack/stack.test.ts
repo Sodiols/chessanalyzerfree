@@ -4,14 +4,13 @@ import type { Game } from "@/domain/game";
 import { createShare, deleteCloudGame, listCloudGames, listShares, openShare, pendingGames, pullGame, pushGame, revokeShare } from "@/features/accounts/cloud";
 import { linkPlayer, mergePlayers, unlinkPlayer } from "@/features/accounts/players";
 import { analyzeGame } from "@/features/analysis/analyze-game";
-import { PROFILES } from "@/features/analysis/profiles";
 import { saveGame } from "@/features/imports/save";
 import { loadBook } from "@/features/openings/book";
 import { makeSnapshot, SHARE_DEFAULT } from "@/features/reports/snapshot";
 import { MemoryStore } from "@/features/storage/store";
 import type { Attempt, Puzzle } from "@/features/training/types";
 import { ANNOTATED, FOOLS_MATE } from "../fixtures/games";
-import { load, memory, scripted } from "../helpers";
+import { FAST, load, memory, scripted } from "../helpers";
 
 /** The app's own sync, sharing and throttle code against the real Auth service, PostgREST and PostgreSQL from `supabase start`. */
 const env = (name: string) => {
@@ -53,7 +52,7 @@ beforeAll(async () => {
   [ann, ben] = [await person("ann"), await person("ben")];
   game = await saveGame(store, { ...(await load(ANNOTATED)), playerSide: "b", rated: false });
   const engine = scripted((r) => (r.moves.length >= 32 ? 900 : 20));
-  const analysis = await analyzeGame({ engine, cache: memory(), game, profile: PROFILES.quick, signal: new AbortController().signal, inBook: (await loadBook()).has });
+  const analysis = await analyzeGame({ engine, cache: memory(), game, profile: FAST, signal: new AbortController().signal, inBook: (await loadBook()).has });
   await store.put("analyses", analysis);
   await store.put("puzzles", { id: "position|p1", gameId: game.id, ply: 32, theme: "defence", createdAt: "2026-01-01T00:00:00.000Z", solution: [{ accept: ["f7f6"], replies: {} }] } as unknown as Puzzle);
   await store.put("attempts", { id: "attempt-1", puzzleId: "position|p1", at: "2026-01-02T10:00:00.000Z", outcome: "first-try", hints: 0, tries: 1 } as Attempt);

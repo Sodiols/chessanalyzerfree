@@ -1,5 +1,7 @@
-/** How long a piece takes to reach its square. The board, the badge and the sound all wait for this one number. */
-export const PIECE_MS = 150;
+/** How long a piece glides to its square. The badge waits for it. */
+export const PIECE_MS = 200;
+/** When the piece touches the board, for the sound. It is nine tenths there by then, and waiting for the soft end would feel late. */
+export const TOUCH_MS = 130;
 
 /** The entrance of a Brilliant move: summoned from a far edge, gathering speed, stopped dead at its resting point. */
 export const FLIGHT_MS = 440;

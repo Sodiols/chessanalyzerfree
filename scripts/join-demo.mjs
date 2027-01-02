@@ -1,8 +1,8 @@
 // Joins the filmed scenes into one film per screen size. Run after `npm run motion:record`.
 import { execFileSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 
-for (const name of ["desktop", "mobile"]) {
+for (const name of ["desktop", "mobile"].filter((n) => existsSync(`.artifacts/demo/${n}`))) {
   const folder = `.artifacts/demo/${name}`;
   const clips = readdirSync(folder).filter((f) => /^\d+\.mp4$/.test(f)).sort();
   writeFileSync(`${folder}/clips.txt`, clips.map((c) => `file '${c}'`).join("\n"));

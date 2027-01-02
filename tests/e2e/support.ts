@@ -57,6 +57,8 @@ export const test = base.extend<{ problems: string[] }>({
       page.on("console", (m) => {
         if (m.type() === "error" && !/Failed to load resource|net::ERR|NetworkError/.test(m.text())) problems.push(m.text());
       });
+      // A newly opened game waits behind its first analysis. Tests go to the board, like someone who presses the button.
+      await page.addLocatorHandler(page.getByRole("button", { name: "Quick analyze" }), (button) => button.click({ timeout: 1000 }).catch(() => {}), { noWaitAfter: true });
       await use(problems);
       expect(problems).toEqual([]);
     },
@@ -70,9 +72,12 @@ export async function paste(page: Page, pgn: string) {
   await page.getByLabel("Game link or PGN").fill(pgn);
   await page.getByRole("button", { name: "Open game" }).click();
 }
+/** Past the front screen, where the keyboard reaches the board. */
+export const atBoard = (page: Page) => expect(page.getByRole("button", { name: "Cancel" }).or(page.getByText(/^Analysis complete/)).first()).toBeVisible();
+/** The analysis starts by itself. Firefox is several times slower here, so short games can take over a minute. */
 export async function analyze(page: Page) {
-  await page.getByRole("button", { name: "Analyze game" }).click();
-  await expect(page.getByRole("button", { name: "Analyze again" })).toBeVisible({ timeout: 45_000 });
+  test.slow();
+  await expect(page.getByText(/^Analysis complete/)).toBeVisible({ timeout: 150_000 });
 }
 export const bar = (page: Page) => page.getByRole("img", { name: /^Evaluation:/ });
 export const moves = (page: Page) => page.getByRole("list", { name: "Moves" });

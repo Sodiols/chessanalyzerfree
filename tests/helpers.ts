@@ -4,7 +4,11 @@ import { EngineAborted, type ChessEngine, type SearchRequest } from "@/features/
 import type { Game } from "@/domain/game";
 import { buildGame, splitPgn, toGame } from "@/domain/pgn";
 import type { EvalCache } from "@/features/analysis/analyze-game";
+import type { Profile } from "@/features/analysis/profiles";
 import type { SearchResult } from "@/features/analysis/engine/types";
+
+/** Shallow settings that keep engine tests fast. The app itself only uses STANDARD. */
+export const FAST: Profile = { id: "standard", depth: 12, moveTimeMs: 1500, verify: { depth: 14, moveTimeMs: 3000, lines: 2, max: 10 } };
 
 export const load = (pgn: string): Promise<Game> => toGame(buildGame(splitPgn(pgn)[0]), { source: "pgn" });
 

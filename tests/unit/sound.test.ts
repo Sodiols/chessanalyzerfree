@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ARRIVE, FLIGHT_MS, PIECE_MS } from "@/components/flight";
+import { ARRIVE, FLIGHT_MS, PIECE_MS, TOUCH_MS } from "@/components/flight";
 import { positionsOf } from "@/domain/game";
 import { LABELS } from "@/domain/scoring";
 import { SOUNDS, type SoundId } from "@/features/sound/manager";
@@ -29,11 +29,11 @@ describe("one physical sound per move", () => {
 describe("the plan for a move", () => {
   const base = { piece: "move" as SoundId, landed: false, still: false };
   it("puts the quality after the piece, on the landing of the badge", () => {
-    expect(plan({ ...base, label: "brilliant" })).toEqual([{ sound: "move", at: PIECE_MS }, { sound: "brilliant", at: PIECE_MS + FLIGHT_MS * ARRIVE }]);
+    expect(plan({ ...base, label: "brilliant" })).toEqual([{ sound: "move", at: TOUCH_MS }, { sound: "brilliant", at: PIECE_MS + FLIGHT_MS * ARRIVE }]);
     for (const label of LABELS) {
       const cues = plan({ ...base, label });
       expect(cues.length, label).toBe(label === "forced" || label === "good" ? 1 : 2);
-      expect(cues.every((c) => c.at >= PIECE_MS), label).toBe(true);
+      expect(cues.slice(1).every((c) => c.at >= PIECE_MS), label).toBe(true);
     }
   });
   it("does not wait for a piece that was dropped, and skips the flight without motion", () => {
@@ -49,7 +49,7 @@ describe("the plan for a move", () => {
     expect(end[2].at - end[1].at).toBeGreaterThan(600);
   });
   it("leaves an ordinary good move to the piece alone", () => {
-    for (const piece of ["move", "capture", "check", "castle"] as const) expect(plan({ ...base, piece, label: "good" }), piece).toEqual([{ sound: piece, at: PIECE_MS }]);
+    for (const piece of ["move", "capture", "check", "castle"] as const) expect(plan({ ...base, piece, label: "good" }), piece).toEqual([{ sound: piece, at: TOUCH_MS }]);
     expect(plan({ ...base, piece: null, label: "good", landed: true })).toEqual([]);
   });
   it("replaces a small error with the missed chance, never a blunder", () => {
@@ -146,11 +146,13 @@ describe("the manager", () => {
       },
     );
   });
+  const everything = { ...DEFAULTS, marks: { on: true, volume: 60 } };
   afterEach(() => vi.unstubAllGlobals());
   const settle = () => new Promise((r) => setTimeout(r, 5));
 
   it("makes one context, places sounds ahead of the output delay, and drops the previous plan", async () => {
     const { sounds } = await import("@/features/sound/manager");
+    (await import("@/features/sound/settings")).saveSoundSettings(everything);
     sounds.prepare("board", "marks");
     await settle();
     expect(contexts).toBe(0);
@@ -166,6 +168,7 @@ describe("the manager", () => {
   it("starts at the impact when there is no flight, and stays quiet when hidden or off", async () => {
     const { sounds } = await import("@/features/sound/manager");
     const { saveSoundSettings } = await import("@/features/sound/settings");
+    saveSoundSettings(everything);
     sounds.prepare("board", "marks");
     await settle();
     sounds.play([{ sound: "brilliant", at: 90, short: true }]);
@@ -192,10 +195,10 @@ describe("the manager", () => {
   });
 
   it("falls back to the defaults when the stored settings are damaged", async () => {
-    localStorage.setItem("plytrace:sound", '{"on":true,"volume":900}');
+    localStorage.setItem("plytrace:sound:2", '{"on":true,"volume":900}');
     const { soundSettings } = await import("@/features/sound/settings");
     expect(soundSettings()).toEqual(DEFAULTS);
-    expect(DEFAULTS).toMatchObject({ on: true, volume: 65, board: { volume: 85 }, marks: { volume: 60 }, results: { volume: 70 }, training: { volume: 65 } });
+    expect(DEFAULTS).toMatchObject({ on: true, volume: 65, board: { on: true, volume: 85 }, marks: { on: false, volume: 60 }, results: { on: false, volume: 70 }, training: { volume: 65 } });
   });
 });
 
