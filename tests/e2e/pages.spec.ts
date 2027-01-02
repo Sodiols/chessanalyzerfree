@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { analyze, expect, MISSED, moves, paste, test } from "./support";
 
-const PAGES = ["/", "/analyzer", "/training", "/dashboard", "/openings", "/reports", "/settings", "/method", "/privacy", "/licenses"];
+const PAGES = ["/", "/analyzer", "/studio", "/training", "/dashboard", "/openings", "/reports", "/settings", "/method", "/privacy", "/licenses"];
 
 test("every page has a title, one main heading, headers and no accessibility violations", async ({ page }) => {
   const titles = new Set<string>();

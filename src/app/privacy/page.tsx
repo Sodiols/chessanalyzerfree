@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <Prose title="Privacy" intro="What stays on your device, what is sent, and how to delete it.">
       <h2>On your device</h2>
-      <p>Games, analysis, training history and saved usernames are stored in this browser. Analysis runs on your own device. PGN you paste or upload is read there and is not sent anywhere. You can export or delete all of it in Settings.</p>
+      <p>Games, analysis, training history, positions from Position Studio and saved usernames are stored in this browser. Analysis runs on your own device. PGN you paste or upload is read there and is not sent anywhere. You can export or delete all of it in Settings.</p>
       <h2>When you import by link or username</h2>
       <p>The game ID, or the username and month, goes to our server, which asks Lichess or Chess.com for the public games. Private parts of a Lichess link are removed before anything is sent. Answers are held in server memory for a short time to avoid asking twice, and are not saved to a database. Your network address is used to limit how often imports can run and is not written to our logs by this app. The hosting provider keeps its own request logs.</p>
       {cloudEnabled && (

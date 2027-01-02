@@ -4,7 +4,7 @@ Decisions, verified facts and limits. Checked on 2026-12-30 unless noted.
 
 ## Shape
 
-- One Next.js App Router application. `src/domain` holds chess and scoring rules with no React or network code. `src/features` holds imports, analysis, openings, statistics, training, reports, accounts and storage.
+- One Next.js App Router application. `src/domain` holds chess and scoring rules with no React or network code. `src/features` holds imports, analysis, openings, statistics, training, reports, accounts, storage and the Position Studio.
 - Guests are complete users. Games, analysis and training live in IndexedDB (`src/features/storage/store.ts`), one database per identity (`guest` or `user-<id>`), with an in-memory fallback.
 - Analysis runs in a Web Worker in the browser. No Stockfish on the server.
 - Supabase is optional. Without its two public variables the account, sync and sharing pages do not exist (404) and nothing links to them.
@@ -21,6 +21,7 @@ Decisions, verified facts and limits. Checked on 2026-12-30 unless noted.
 | Labels and accuracy | `src/domain/scoring.ts` | `EVAL_VERSION` must change with any rule change. |
 | Shared report | `src/features/reports/snapshot.ts` | The only shape that can leave a private library. |
 | Cloud form | `src/features/accounts/compact.ts` | Labels are rebuilt from compact scores. |
+| Saved position | `src/features/studio/library/record.ts` | Versioned. A record that does not parse or replay is left alone and counted, never repaired. |
 | Plans | `src/config/entitlements.ts` | Everything built is free. |
 
 ## Providers
@@ -86,6 +87,26 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 - Lichess verification: PKCE, state, no scopes. The token is used once to read the username and then revoked. It is not stored.
 - Chess.com verification: Chess.com offers no sign-in to other sites, so a person puts a code in the Location of their public profile and the server looks for it through the public API. The code is an HMAC of the account and the name under the server's secret key: nothing is stored, it stays the same until it is used, and someone else's account cannot use it. Rotating the secret key changes codes that are not used yet, and leaves verified names alone.
 - Browser results are stored as `provenance = 'browser'`. No client role can write `verified`.
+
+## Position Studio
+
+Three states that never mix. `src/features/studio` keeps them in separate folders.
+
+| State | Where | Rule |
+| --- | --- | --- |
+| Draft | `editor/draft.ts` | A map from squares to pieces plus the other five FEN fields. Anything can stand anywhere. It never reaches chess.js or the engine. |
+| Legal position | `validation/check.ts` | The only way from a draft to a FEN that may be played. It covers kings, pawns, checks, castling, en passant, counters and piece counts against promotions. It does not prove that a game could have led there. |
+| Game | `gameplay/tree.ts` | One starting position, the moves known before it, and a tree of moves. Every question about rules replays the whole path, so repetitions count. |
+
+- Undo in a game restores a snapshot, which also brings back a removed variation or a restarted game. Looking at earlier moves is not a step.
+- `gameplay/use-practice.ts` joins the computer, the evaluation, the verdicts, hints and sound around a board. What is switched off is not computed, not shown and not heard.
+- The computer (`engine/use-computer.ts`) is asked about one node. Every change of position, side or level aborts the search, and the reducer refuses an answer for any other node, so a late one cannot be played.
+- Verdicts come from `analyzeGame` on the line on the board, with the evaluation cache. Same depth, same second look and same rules as the analyzer. Only a finished run hands out labels. They use a worker of their own, so they never hold up the computer.
+- Strength uses Stockfish's `Skill Level` with depth and time limits (`engine/levels.ts`). The pinned build offers 0 to 20, and also `UCI_Elo`, which is not used or shown because nobody has checked it against people at these limits. Every other search runs at 20. Four games between neighboring levels, at most 250 ms per move: the higher one scored 4, 4, 3, 3, 3 and 4 of 4.
+- Generated positions come from legal random moves, from the opening catalogue, from the engine playing on after an opening, or from a fixed set of pieces placed at random until the check accepts them. A checkmate puzzle is solved twice (depth 9 and 16), must have one best first move, and its line must end in checkmate on a real board.
+- Saved positions are in their own table (`positions`, database version 2). Nothing there is an imported game, so statistics, training and accuracy cannot see it. An older build that meets version 2 falls back to memory and leaves the data alone.
+- `library/cloud.ts` implements the same contract for Supabase and is not connected. `docs/studio-cloud.sql` is the table it would need. It is a proposal and no migration.
+- The editor has its own board on the same library, because palette and board share one drag layer. Pieces, colors and sounds are the same. On touch screens the palette answers to the touch itself: the mouse events after a tap would start a drag that swallows the click.
 
 ## Move feedback
 

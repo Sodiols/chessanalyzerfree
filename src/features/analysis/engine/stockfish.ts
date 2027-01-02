@@ -18,6 +18,7 @@ type ActiveSearch = {
 const START_TIMEOUT = 45_000;
 const STOP_TIMEOUT = 2_000;
 const STALL_MARGIN = 15_000;
+const FULL_SKILL = 20;
 
 /**
  * Downloads the engine before starting it. A worker cannot report a failed download to the page, which would leave people
@@ -45,6 +46,7 @@ export class StockfishEngine implements ChessEngine {
   private queue: Promise<unknown> = Promise.resolve();
   private waiters: { word: string; resolve: () => void; reject: (e: Error) => void }[] = [];
   private multiPv = 0;
+  private skill = FULL_SKILL;
   private disposed = false;
 
   constructor(private readonly createWorker: () => Worker | Promise<Worker> = browserWorker) {}
@@ -70,6 +72,7 @@ export class StockfishEngine implements ChessEngine {
     }
     this.worker = worker;
     this.multiPv = 0;
+    this.skill = FULL_SKILL;
     worker.onmessage = (event) => {
       // A replaced worker can still deliver queued messages. Those are stale.
       if (this.worker !== worker || typeof event.data !== "string") return;
@@ -164,6 +167,8 @@ export class StockfishEngine implements ChessEngine {
       };
       request.signal?.addEventListener("abort", onAbort, { once: true });
       if (this.multiPv !== request.multiPv) this.send(`setoption name MultiPV value ${(this.multiPv = request.multiPv)}`);
+      const skill = request.skill ?? FULL_SKILL;
+      if (this.skill !== skill) this.send(`setoption name Skill Level value ${(this.skill = skill)}`);
       this.send(`position fen ${request.startFen}${request.moves.length ? ` moves ${request.moves.join(" ")}` : ""}`);
       this.send(`go depth ${request.depth} movetime ${request.moveTimeMs}${request.searchMoves?.length ? ` searchmoves ${request.searchMoves.join(" ")}` : ""}`);
     });

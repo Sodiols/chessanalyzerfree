@@ -18,6 +18,7 @@ Last updated 2027-01-02. Evidence is from this machine (Windows 11, Node 24) unl
 | Sound | Done, not checked on a real Safari or phone | Pieces are CC0 recordings of a wooden board since 2027-01-02. Notes for quality and results are synthesized and off by default. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox, and in WebKit on Linux in CI. Good and forced moves sound like the piece alone. |
 | One automatic analysis | Done | Starts when a game is opened, at depth 16, on up to six engines. 125 half-moves in 20 to 24 s, before 91 s. |
 | Chess.com verification | Done, not seen with a changed profile | A code in the public profile. Unit, database and browser tests, and live requests for an existing and a missing player. |
+| Position Studio | Done, not checked on a real phone | `/studio`. 51 unit and database tests and 26 browser tests, one of them from an empty board to a won, saved, reloaded and analyzed game in three browsers. Fits from 320 to 1920 px and on a phone held sideways. Pictures and a recording in `docs/studio`. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 
@@ -36,6 +37,22 @@ First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 br
 - New real-stack tests: Auth, PostgREST, isolation, saving after a lost answer, sync to a second device, sharing, end date, revocation, tampered tokens, account deletion, the server throttle, the browser account journey with links from captured email, and backup with restore.
 - History scan: no credentials, keys, environment files or local paths in any commit. Commits show the author's Git email address, which is public in this repository.
 - Actions moved off the deprecated Node 20 runtime. The Supabase CLI is pinned to 3.8.0.
+
+## Position Studio, 2027-01-02
+
+- `npm run lint`, `npm run typecheck`, `npm run build`, `npm run check:secrets`: clean.
+- `npm test`: 252 passed (25 files). None of the earlier tests was changed, except that the page list in `pages.spec.ts` now has `/studio` in it.
+- `npm run test:e2e` on this machine, all three browsers at once: 93 passed, 1 skipped as before, 1 failed. The failure was the older Firefox test "cancel, continue from the checkpoint": its 8 second limit ran out while other Firefox engines were working. Alone it passed 3 of 3.
+- Found by the tests and fixed: a tap on the palette did nothing on a phone, because the board library took the mouse events after the tap for a drag. The opening generator could end in Fool's Mate, which is in the catalogue.
+- The navigation has one more entry, so it folds into the menu below 1024 px instead of 768.
+
+Limits:
+
+- A position that is not saved is lost when the page is left or reloaded.
+- The check covers the rules for playing on. It does not prove that a game could have led to the position.
+- The seven levels are in order of strength, but nobody has measured them against people, so no ratings are shown. Beginner can still be too strong for someone who has just learned the moves.
+- Moves are judged against the line on the board. A long game with many variations is analyzed one line at a time.
+- The Supabase version of the library is written and tested against a stand-in and PGlite, and is not connected.
 
 ## Last full run
 

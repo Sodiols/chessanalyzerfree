@@ -13,6 +13,7 @@ import { Logo } from "./logo";
 
 const LINKS = [
   ["/analyzer", "Analyzer"],
+  ["/studio", "Position Studio"],
   ["/training", "Training"],
   ["/dashboard", "Dashboard"],
   ["/openings", "Openings"],
@@ -40,7 +41,7 @@ export function Header() {
         <Link href="/" className="rounded-sm">
           <Logo className="h-6 w-auto md:h-7" />
         </Link>
-        <nav aria-label="Main" className="hidden gap-5 self-stretch text-sm md:flex">
+        <nav aria-label="Main" className="hidden gap-5 self-stretch text-sm lg:flex">
           {/* The mark for "you are here" is the same everywhere: an emerald line on the nearest edge. */}
           {links("-mb-px flex items-center border-b-2 border-transparent pt-0.5", "border-emerald font-medium text-ink")}
         </nav>
@@ -57,7 +58,7 @@ export function Header() {
                 Sign in
               </Link>
             ))}
-          <Button variant="quiet" size="icon" aria-label="Menu" className="md:hidden" onClick={() => setOpen(true)}>
+          <Button variant="quiet" size="icon" aria-label="Menu" className="lg:hidden" onClick={() => setOpen(true)}>
             <Menu />
           </Button>
         </div>

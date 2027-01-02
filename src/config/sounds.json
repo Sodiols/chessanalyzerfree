@@ -166,6 +166,16 @@
       "category": "training",
       "ms": 1500,
       "impact": 0
+    },
+    "pickUp": {
+      "category": "board",
+      "ms": 85,
+      "impact": 0
+    },
+    "takeOff": {
+      "category": "board",
+      "ms": 125,
+      "impact": 0
     }
   }
 }
