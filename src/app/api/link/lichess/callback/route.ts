@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/config/env";
 import { serverEnv } from "@/config/server-env";
 import { currentUserId } from "@/features/accounts/server/client";
+import { markVerified } from "@/features/accounts/server/verified";
 import { confirmUsername, LINK_COOKIE, linkCookie, redirectUri, sameToken } from "@/features/accounts/server/lichess-oauth";
 
 export async function GET(request: NextRequest) {
@@ -19,13 +20,7 @@ export async function GET(request: NextRequest) {
     if (!sameToken(saved.state, state) || (await currentUserId()) !== saved.userId) return done("failed");
     const username = await confirmUsername(code, saved.verifier, lichessClientId, redirectUri(request));
     if (!username) return done("failed");
-    const response = await fetch(`${publicEnv.supabaseUrl}/rest/v1/rpc/mark_player_verified`, {
-      method: "POST",
-      headers: { apikey: supabaseSecretKey, "content-type": "application/json", ...(!supabaseSecretKey.startsWith("sb_") && { authorization: `Bearer ${supabaseSecretKey}` }) },
-      body: JSON.stringify({ p_owner: saved.userId, p_username: username }),
-      cache: "no-store",
-    });
-    return done(response.ok ? "verified" : "failed");
+    return done((await markVerified(saved.userId, "lichess", username)) ? "verified" : "failed");
   } catch {
     return done("failed");
   }

@@ -152,6 +152,34 @@ test("Lichess verification refuses forged and signed-out requests", async ({ pag
   await expect(page).toHaveURL(/settings\?lichess=failed/);
 });
 
+test("a Chess.com name is verified with a code in the profile", async ({ page }) => {
+  // The route refuses on its own before it asks Chess.com anything.
+  expect([401, 404]).toContain((await page.request.post("/api/link/chesscom", { headers: { origin: "http://localhost:3200" }, data: { username: "eve_plays" } })).status());
+  await register(page, "eve@example.test");
+  await page.getByLabel("Site").selectOption("chesscom");
+  await page.getByLabel("Public username").fill("Eve_Plays");
+  await page.getByRole("button", { name: "Save username" }).click();
+  await expect(page.getByText("Chess.com, not verified")).toBeVisible();
+
+  // Chess.com itself is played by a fixture: first nothing in the profile, then a failure, then the code is there.
+  const answers = [{ code: "plytrace-abcdefghjk", verified: false }, { code: "plytrace-abcdefghjk", verified: false }, { error: "Chess.com did not answer. Your code stays the same, so try again in a few minutes." }, { code: "plytrace-abcdefghjk", verified: true }];
+  await page.route("**/api/link/chesscom", (r) => r.fulfill({ status: 200, json: answers.shift()! }));
+  await page.getByRole("button", { name: "Verify with Chess.com" }).click();
+  const dialog = page.getByRole("dialog", { name: /Verify eve_plays/ });
+  await expect(dialog.getByLabel("Your code")).toHaveValue("plytrace-abcdefghjk");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id} ${v.nodes[0].target}`)).toEqual([]);
+  const check = dialog.getByRole("button", { name: "Check my profile" });
+  await check.click();
+  await expect(dialog.getByText(/not in the public profile yet/)).toBeVisible();
+  await check.click();
+  await expect(dialog.getByRole("alert")).toContainText("did not answer");
+  await expect(dialog.getByLabel("Your code")).toHaveValue("plytrace-abcdefghjk");
+  await check.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Chess.com, verified")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Verify with Chess.com" })).toHaveCount(0);
+});
+
 test("passwords cannot reach the address bar before the page is ready", async ({ browser }) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
   for (const path of ["/login", "/signup", "/forgot-password", "/update-password"]) {

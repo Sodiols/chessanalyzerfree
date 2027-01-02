@@ -17,6 +17,7 @@ Last updated 2027-01-02. Evidence is from this machine (Windows 11, Node 24) unl
 | Move badges | Done | All ten labels, four corners, both orientations, castling, en passant, underpromotion, cancelling mid-flight, reduced motion and hidden answers in a browser. Filmed frame by frame. |
 | Sound | Done, not checked on a real Safari or phone | Pieces are CC0 recordings of a wooden board since 2027-01-02. Notes for quality and results are synthesized and off by default. Landing heard within 23 ms of the picture in Chromium. Decoding and playback also pass in Firefox, and in WebKit on Linux in CI. Good and forced moves sound like the piece alone. |
 | One automatic analysis | Done | Starts when a game is opened, at depth 16, on up to six engines. 125 half-moves in 20 to 24 s, before 91 s. |
+| Chess.com verification | Done, not seen with a changed profile | A code in the public profile. Unit, database and browser tests, and live requests for an existing and a missing player. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 
@@ -56,6 +57,7 @@ Run the browser suites one after another. With three at once on this machine the
 - A hosted Supabase project: its Auth settings, email templates, custom SMTP, real mail delivery, and restoring into it.
 - `supabase start` on this Windows machine: no Docker. It is only run in CI on Linux.
 - Vercel, including whether Chess.com accepts requests from its addresses.
+- A Chess.com profile that really carries the code, and how long Chess.com takes to publish it.
 - Lichess verification against live Lichess. Only the refusal paths were tested.
 - The shared provider throttle between separate Vercel instances. The app's own throttle code and its lease were tested against real Supabase from one process.
 - Sound on a real Safari, iPhone or iPad. WebKit on Linux plays it in CI, which is the same engine but not the same audio system.

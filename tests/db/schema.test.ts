@@ -193,6 +193,14 @@ describe("provider throttle", () => {
     const { rows } = await as(db, A, (tx) => tx.query<{ username: string; ok: boolean }>("select username, verified_at is not null as ok from public.players"));
     expect(rows).toEqual([{ username: "ann_a", ok: true }]);
   });
+  it("keeps the same name on two sites apart, and takes no other site", async () => {
+    await call("public.mark_player_verified($1, $2, $3)", [A, "ann_a", "chesscom"]);
+    const { rows } = await as(db, A, (tx) => tx.query<{ provider: string }>("select provider from public.players where verified_at is not null order by provider"));
+    expect(rows).toEqual([{ provider: "chesscom" }, { provider: "lichess" }]);
+    await expect(call("public.mark_player_verified($1, $2, $3)", [A, "ann_a", "elsewhere"])).rejects.toThrow(/check constraint/);
+    await expect(call("public.mark_player_verified($1, $2, $3)", [A, "x", "chesscom"], A)).rejects.toThrow(/permission denied/);
+    await as(db, A, (tx) => tx.query("delete from public.players where provider = 'chesscom'"));
+  });
 });
 
 describe("account deletion", () => {

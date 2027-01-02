@@ -28,6 +28,12 @@ function parse<T>(schema: z.ZodType<T>, text: string): T {
   }
 }
 
+/** The two public fields a person can edit. Always read fresh, because someone is waiting for a change to appear. */
+export async function chessComProfile(username: string): Promise<{ name?: string; location?: string }> {
+  const reply = await fetchProvider("chesscom", `/pub/player/${username}`, { accept: "application/json", maxBytes: 50_000, notFound: NOT_FOUND });
+  return reply.status === 304 ? {} : parse(z.object({ name: z.string().optional(), location: z.string().optional() }), reply.text);
+}
+
 const archiveCache = memo<string[]>(200, 5 * 60_000);
 
 /** Months with games, newest first, as YYYY-MM. */

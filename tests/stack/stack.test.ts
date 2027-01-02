@@ -188,6 +188,11 @@ describe("usernames and limits", () => {
     await mergePlayers(ben.client, one);
     const { error } = await admin.rpc("mark_player_verified", { p_owner: ben.id, p_username: "BEN_10" });
     expect(error).toBeNull();
+    // The same call the Chess.com check makes, with the provider named.
+    expect((await admin.rpc("mark_player_verified", { p_owner: ben.id, p_username: "ben_10", p_provider: "chesscom" })).error).toBeNull();
+    expect((await ben.client.rpc("mark_player_verified", { p_owner: ben.id, p_username: "other", p_provider: "chesscom" })).error?.code).toBe("42501");
+    expect((await ben.client.from("players").select("verified_at").eq("provider", "chesscom").single()).data?.verified_at).toBeTruthy();
+    await ben.client.from("players").delete().eq("provider", "chesscom");
     await linkPlayer(one, "lichess", "BenX10");
     await mergePlayers(ben.client, one);
     await mergePlayers(ben.client, two);

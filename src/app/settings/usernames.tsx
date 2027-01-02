@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { SettingsSection } from "@/components/settings-section";
@@ -11,8 +12,12 @@ import { useTable } from "@/features/storage/provider";
 import type { LinkedPlayer, LocalStore } from "@/features/storage/store";
 import { formatDate, messageOf } from "@/lib/utils";
 import type { Report } from "./settings";
+import { VerifyChessCom } from "./verify-chesscom";
 
-export function Usernames({ store, report, canVerifyLichess }: { store: LocalStore; report: Report; canVerifyLichess: boolean }) {
+/** What the server is set up for. Both need an account, because that is where the proof is kept. */
+export type CanVerify = Record<LinkedPlayer["provider"], boolean>;
+
+export function Usernames({ store, report, canVerify }: { store: LocalStore; report: Report; canVerify: CanVerify }) {
   const players = useTable("players");
   const session = useSession();
   const signedIn = session.status === "signed-in";
@@ -20,6 +25,7 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
   const [name, setName] = useState("");
   const [invalid, setInvalid] = useState("");
   const [busy, setBusy] = useState("");
+  const [verifying, setVerifying] = useState<LinkedPlayer | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -70,9 +76,9 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {p.provider === "lichess" && canVerifyLichess && !p.verified && (
-                  <Button size="sm" onClick={verify}>
-                    Verify with Lichess
+                {signedIn && canVerify[p.provider] && !p.verified && (
+                  <Button size="sm" onClick={() => (p.provider === "lichess" ? void verify() : setVerifying(p))}>
+                    Verify with {p.provider === "lichess" ? "Lichess" : "Chess.com"}
                   </Button>
                 )}
                 <Button size="sm" disabled={!!busy} onClick={() => void update(p)}>
@@ -85,6 +91,24 @@ export function Usernames({ store, report, canVerifyLichess }: { store: LocalSto
             </li>
           ))}
         </ul>
+      )}
+      {session.status === "guest" && players?.some((p) => !p.verified && canVerify[p.provider]) && (
+        <p className="mb-4 text-sm text-soft">
+          <Link href="/login?next=/settings" className="underline underline-offset-4">
+            Sign in
+          </Link>{" "}
+          to prove that a name is yours.
+        </p>
+      )}
+      {verifying && (
+        <VerifyChessCom
+          username={verifying.username}
+          onClose={() => setVerifying(null)}
+          onVerified={() => {
+            setVerifying(null);
+            void linkPlayer(store, "chesscom", verifying.username, true).then(() => report(`${verifying.username} is verified. You can put your old location back on Chess.com.`));
+          }}
+        />
       )}
       <p aria-live="polite" className="figures mb-3 text-sm text-soft empty:hidden">
         {busy && `${busy}…`}

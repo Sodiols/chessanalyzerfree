@@ -49,7 +49,7 @@ npx supabase db push --dry-run
 npx supabase db push
 ```
 
-Migrations run in file name order: `20261230000001_core.sql`, `20261230000002_provider_throttle.sql`, `20261231000001_storage_quota.sql`. Never edit one after it has been applied anywhere. Do not use `supabase config push`: `supabase/config.jsonc` has local addresses and raised rate limits.
+Migrations run in file name order: `20261230000001_core.sql`, `20261230000002_provider_throttle.sql`, `20261231000001_storage_quota.sql`, `20270102000001_chesscom_verification.sql`. Never edit one after it has been applied anywhere. Do not use `supabase config push`: `supabase/config.jsonc` has local addresses and raised rate limits.
 
 Then in the dashboard:
 
@@ -57,6 +57,8 @@ Then in the dashboard:
 2. Auth, email templates: use `supabase/templates/confirmation.html` for confirmation. Its link is `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup`, which works on any device. For recovery use the same with `type=recovery`. The default templates also work, but only in the browser that asked for them. CI tests the first style for confirmation and the default style for recovery.
 3. Custom SMTP: needed before public sign-up. The built-in sender allows 2 emails an hour for the whole project, on every plan. Guest mode does not depend on email.
 4. Copy the project URL and publishable key. Set `SUPABASE_SECRET_KEY` only on the server.
+
+Chess.com verification needs no setting of its own. It works as soon as accounts and `SUPABASE_SECRET_KEY` are set and the migration `20270102000001_chesscom_verification.sql` is applied. How long Chess.com takes to publish a changed profile is not documented.
 
 Optional Lichess verification: set `LICHESS_CLIENT_ID` to a stable name such as the domain. Lichess needs no registration. The redirect is `<site>/api/link/lichess/callback`. **Unverified against live Lichess.**
 
@@ -99,7 +101,7 @@ People can export their own games as PGN, or everything as JSON, in Settings.
 
 ## If something leaks
 
-Rotate the secret key in Supabase, update Vercel and redeploy. The key can only be used from the server for throttling and Lichess verification, but it bypasses access rules, so treat a leak as a data incident. `npm run check:secrets` runs in CI.
+Rotate the secret key in Supabase, update Vercel and redeploy. The key can only be used from the server for throttling and verifying usernames, but it bypasses access rules, so treat a leak as a data incident. `npm run check:secrets` runs in CI.
 
 ## Decisions left to the owner
 

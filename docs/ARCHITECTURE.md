@@ -83,7 +83,8 @@ Measured on this Windows 11 desktop (12 threads), localhost, production build, o
 - Row level security on every table, owner column repeated on children and enforced by composite foreign keys, column-level grants so that owner, provenance and verification cannot be written by clients.
 - `save_game` runs as the caller, in one transaction, and can be repeated.
 - Share tokens are 256 bits. The database stores a SHA-256 digest. The token is in the URL fragment, which browsers do not send to servers or in referrers.
-- Lichess verification: PKCE, state, no scopes. The token is used once to read the username and then revoked. It is not stored. Chess.com usernames cannot be verified and are shown as such.
+- Lichess verification: PKCE, state, no scopes. The token is used once to read the username and then revoked. It is not stored.
+- Chess.com verification: Chess.com offers no sign-in to other sites, so a person puts a code in the Location of their public profile and the server looks for it through the public API. The code is an HMAC of the account and the name under the server's secret key: nothing is stored, it stays the same until it is used, and someone else's account cannot use it. Rotating the secret key changes codes that are not used yet, and leaves verified names alone.
 - Browser results are stored as `provenance = 'browser'`. No client role can write `verified`.
 
 ## Move feedback
