@@ -27,7 +27,7 @@ export function useEngine() {
 export type GetEngine = ReturnType<typeof useEngine>;
 
 /** Engines beside the main one: about one for every real core, which leaves the other threads to the page. */
-function helperCount(): number {
+export function helperCount(): number {
   const { hardwareConcurrency = 2, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
   return Math.max(1, Math.min(deviceMemory < 4 ? 2 : 6, Math.floor(hardwareConcurrency / 2))) - 1;
 }

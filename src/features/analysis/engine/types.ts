@@ -9,6 +9,8 @@ export type SearchRequest = {
   multiPv: number;
   /** Restricts the root to these moves. */
   searchMoves?: string[];
+  /** Stockfish's own Skill Level, 0 to 20. Only a computer opponent sets it. Left out, the engine plays and judges at full strength. */
+  skill?: number;
   signal?: AbortSignal;
 };
 

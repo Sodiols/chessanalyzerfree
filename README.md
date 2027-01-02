@@ -1,6 +1,6 @@
 # Plytrace
 
-Replay your game. Find the turning point. Import a finished game from Chess.com, Lichess or a PGN, see and hear the quality of every move on the board with Stockfish in your browser, and practise the decisions that mattered. It works without an account and keeps games on the device.
+Replay your game. Find the turning point. Import a finished game from Chess.com, Lichess or a PGN, see and hear the quality of every move on the board with Stockfish in your browser, and practise the decisions that mattered. Or set up any position in the Position Studio and play it against the computer, alone, or with analysis. It works without an account and keeps games on the device.
 
 A ply is one player's move. The name lives in `src/config/site.ts`, the drawn logo in `src/config/brand.json`, and the package, database and export formats keep their technical name `chess-analysis`.
 
@@ -36,7 +36,8 @@ Browser tests need `npx playwright install` once.
 ## Where things are
 
 - `src/domain`: chess, scoring and explanations. No React, no network.
-- `src/features`: imports, analysis, openings, statistics, training, reports, accounts and storage.
+- `src/features`: imports, analysis, openings, statistics, training, reports, accounts, storage and the studio.
+- `src/features/studio`: the board editor, its checks, games from any position, and saved positions.
 - `src/features/analysis/labels.tsx`: how each move quality looks and moves. `src/components/flight.ts`: the Brilliant entrance.
 - `src/features/sound`: what is heard and when. `npm run sounds:build` and `npm run brand:build` rewrite the sound and logo files.
 - `src/app`: pages and API routes.

@@ -2,9 +2,10 @@ import { deleteDB, openDB, type IDBPDatabase } from "idb";
 import type { Game } from "@/domain/game";
 import type { GameAnalysis } from "@/features/analysis/analyze-game";
 import type { SearchResult } from "@/features/analysis/engine/types";
+import type { SavedPosition } from "@/features/studio/library/record";
 import type { Attempt, Puzzle, Schedule } from "@/features/training/types";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type SyncState = { id: string; state: "pending" | "saved" | "failed"; error?: string; cloudId?: string; updatedAt: string };
 export type LinkedPlayer = { id: string; provider: "chesscom" | "lichess"; username: string; verified: boolean; lastSync?: string; addedAt: string };
@@ -21,6 +22,8 @@ export type Tables = {
   players: LinkedPlayer;
   sync: SyncState;
   prefs: { key: string; value: unknown };
+  /** Made in Position Studio. Apart from `games`, so nothing in it can reach the statistics. */
+  positions: SavedPosition;
 };
 export type TableName = keyof Tables;
 
@@ -35,7 +38,10 @@ const KEY_PATHS: Record<TableName, string> = {
   players: "id",
   sync: "id",
   prefs: "key",
+  positions: "id",
 };
+/** Tables that came after the first version, with the version that added them. */
+const ADDED: Partial<Record<TableName, number>> = { positions: 2 };
 export const TABLES = Object.keys(KEY_PATHS) as TableName[];
 
 export class StorageFull extends Error {
@@ -170,12 +176,11 @@ export async function openStore(identity: string): Promise<LocalStore> {
   try {
     const db = await openDB(databaseName(identity), SCHEMA_VERSION, {
       upgrade(database, oldVersion) {
-        // Add later schema steps as `if (oldVersion < n)` blocks. Never edit a released step.
-        if (oldVersion < 1) {
-          for (const table of TABLES) {
-            const store = database.createObjectStore(table, { keyPath: KEY_PATHS[table] });
-            if (table === "evals") store.createIndex("usedAt", "usedAt");
-          }
+        // A new table gets its version in ADDED. Released tables are never touched.
+        for (const table of TABLES) {
+          if (oldVersion >= (ADDED[table] ?? 1)) continue;
+          const store = database.createObjectStore(table, { keyPath: KEY_PATHS[table] });
+          if (table === "evals") store.createIndex("usedAt", "usedAt");
         }
       },
       blocking(_current, _blocked, event) {

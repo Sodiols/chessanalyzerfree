@@ -65,3 +65,25 @@
   .print-sheet .print-board { width: 9cm; margin-bottom: 0.6cm; }
   .print-sheet .break-avoid { break-inside: avoid; }
 }
+
+/* Position Studio: one set of parts, placed by the size of the window, so turning a phone never rebuilds the board. */
+.studio { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "board" "palette" "side" "setup"; gap: 0 1.5rem; }
+.studio > [data-area] { min-width: 0; grid-area: var(--area); }
+.studio > [data-area="head"] { --area: head; }
+.studio > [data-area="board"] { --area: board; }
+.studio > [data-area="palette"] { --area: palette; }
+.studio > [data-area="side"] { --area: side; }
+.studio > [data-area="setup"] { --area: setup; }
+@media (min-width: 1024px) {
+  .studio { grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto auto auto 1fr; grid-template-areas: "board head" "board palette" "board side" "board setup"; }
+  .studio > [data-area="board"] { position: sticky; top: 1rem; align-self: start; }
+}
+@media (min-width: 1280px) {
+  .studio { grid-template-columns: 17rem minmax(0, 1fr) 24rem; grid-template-rows: auto auto 1fr; grid-template-areas: "head board side" "palette board side" "setup board side"; column-gap: 2rem; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1023px) {
+  .studio { grid-template-columns: minmax(0, calc(100dvh - 6.5rem)) minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "board head" "board palette" "board side" "setup setup"; }
+  .studio .board-fit { max-width: calc(100dvh - 6.5rem); }
+}
+/* On a phone a choice comes up from the bottom edge, within reach of the thumb. */
+@media (max-width: 639px) { .sheet { top: auto; bottom: 0; left: 0; width: 100%; max-width: none; translate: none; border-radius: 8px 8px 0 0; } }

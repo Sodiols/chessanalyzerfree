@@ -182,6 +182,10 @@ const SOUNDS = {
   hint: ["training", 0.8, -26, 0, (o) => (bar(o, 0, N.A5, { gain: 0.32, decay: 0.3, hard: 0.15 }), bar(o, 0.05, N.D6, { gain: 0.2, decay: 0.34, hard: 0.1 }))],
   // The two notes of Mistake turned around and carried home.
   retry: ["training", 1.5, -18.5, 0, (o) => [[0, N.Bb3], [0.11, N.D4], [0.22, N.F4], [0.36, N.Bb3 * 2]].forEach(([t, f], i) => bar(o, t, f, { gain: 0.52 + i * 0.03, decay: 0.26 + i * 0.12, hard: 0.4 }))],
+
+  // Setting up a position. Last in the list, so the sounds above keep their own random numbers.
+  pickUp: ["board", 0.1, -16, 0, (o) => tape(o, 0, "placement", { speed: 1.24, soft: 0.35 })],
+  takeOff: ["board", 0.16, -13, 0, (o) => tape(o, 0, "placement", { speed: 0.84, soft: 0.6 })],
 };
 
 rmSync(OUT, { recursive: true, force: true });

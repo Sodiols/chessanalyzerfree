@@ -98,7 +98,7 @@ const comment = (parts: (string | undefined | false)[]) => {
   const body = parts.filter(Boolean).join(" ").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   return body ? ` {${body}}` : "";
 };
-const tag = (name: string, value: string) => `[${name} "${value.replace(/[\r\n]+/g, " ").replace(/[\\"]/g, "\\$&")}"]`;
+export const tag = (name: string, value: string) => `[${name} "${value.replace(/[\r\n]+/g, " ").replace(/[\\"]/g, "\\$&")}"]`;
 
 /** Annotated PGN: original comments, glyphs and side variations, plus evaluations and the better line at errors. */
 export function toPgn(game: Game, analysis: GameAnalysis | null, keep: Redaction): string {
@@ -141,7 +141,7 @@ export function toPgn(game: Game, analysis: GameAnalysis | null, keep: Redaction
 }
 
 /** PGN export format keeps lines under 80 characters. */
-function wrap(textValue: string): string {
+export function wrap(textValue: string): string {
   const lines: string[] = [];
   let line = "";
   for (const word of textValue.split(" ")) {

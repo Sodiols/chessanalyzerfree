@@ -1,5 +1,5 @@
 "use client";
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown, FileText, FolderOpen, Pause, Play } from "lucide-react";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown, FileText, FolderOpen, Grid2x2, Pause, Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -120,6 +120,12 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
       <MoveInsight game={game} analysis={analysis} position={position} />
       <NextMove game={game} evaluated={value} position={position} getEngine={getEngine} busy={!!run} />
       <MoveInput fen={position.fen} onMove={position.play} />
+      {/* A copy of what is on the board now, side lines included. The game and its analysis stay as they are. */}
+      <Button size="sm" asChild>
+        <Link href={`/studio?fen=${encodeURIComponent(position.fen)}&side=${orientation}`}>
+          <Grid2x2 aria-hidden /> Open in Position Studio
+        </Link>
+      </Button>
     </div>
   );
   const moments = analysis ? <Moments game={game} assessments={analysis.assessments} fens={position.mainFens} ply={at} onSelect={position.go} /> : <p className="p-3 text-soft">{run ? "Critical moments appear here when the analysis is finished." : "Critical moments appear here after the analysis."}</p>;

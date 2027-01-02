@@ -13,14 +13,15 @@ const size = (bytes: number) => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes /
 
 export function DeviceData({ store, report }: { store: LocalStore; report: Report }) {
   const games = useTable("games");
+  const positions = useTable("positions");
   const [used, setUsed] = useState("");
   const [confirm, setConfirm] = useState<{ title: string; text: string; action: string; run: () => Promise<void> } | null>(null);
   useEffect(() => {
     void navigator.storage?.estimate?.().then((e) => e.usage !== undefined && setUsed(size(e.usage)));
-  }, [games]);
+  }, [games, positions]);
 
   const exportAll = async () => {
-    const data = { format: "chess-analysis-backup", version: 1, exportedAt: new Date().toISOString(), games: await store.all("games"), analyses: await store.all("analyses"), puzzles: await store.all("puzzles"), attempts: await store.all("attempts"), schedules: await store.all("schedules"), players: await store.all("players") };
+    const data = { format: "chess-analysis-backup", version: 1, exportedAt: new Date().toISOString(), games: await store.all("games"), analyses: await store.all("analyses"), puzzles: await store.all("puzzles"), attempts: await store.all("attempts"), schedules: await store.all("schedules"), players: await store.all("players"), positions: await store.all("positions") };
     download(`${site.name.toLowerCase()}-backup-${data.exportedAt.slice(0, 10)}.json`, JSON.stringify(data), "application/json");
   };
   const exportPgn = async () => download("chess-games.pgn", (await store.all("games")).map((g) => g.pgn).join("\n\n") + "\n", "application/x-chess-pgn");
@@ -43,7 +44,7 @@ export function DeviceData({ store, report }: { store: LocalStore; report: Repor
         <Button disabled={!games?.length} onClick={exportPgn}>
           Export all games as PGN
         </Button>
-        <Button disabled={!games?.length} onClick={exportAll}>
+        <Button disabled={!games?.length && !positions?.length} onClick={exportAll}>
           Export everything as JSON
         </Button>
         <Button onClick={() => void act(() => store.clear("evals"), "Cached engine searches were cleared. Your games and results are unchanged.")}>Clear engine cache</Button>
@@ -52,7 +53,7 @@ export function DeviceData({ store, report }: { store: LocalStore; report: Repor
           onClick={() =>
             setConfirm({
               title: "Delete everything on this device?",
-              text: `This removes ${games?.length ?? 0} games with their analysis and training from this browser. It cannot be undone. Games saved to a cloud account stay in the account.`,
+              text: `This removes ${games?.length ?? 0} games with their analysis and training, and ${positions?.length ?? 0} saved positions, from this browser. It cannot be undone. Games saved to a cloud account stay in the account.`,
               action: "Delete everything",
               run: () => act(async () => { for (const table of TABLES) await store.clear(table); }, "Everything on this device was deleted."),
             })

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Page } from "@/components/page";
 import { site } from "@/config/site";
 import { ImportPanel } from "@/features/imports/import-panel";
@@ -22,6 +23,13 @@ export default function Home() {
           </h1>
           <p className="mt-4 max-w-lg text-lg text-soft">Import a finished game. Stockfish grades every move in your browser and shows it on the piece. No account needed, and your games stay on this device.</p>
           <ImportPanel className="mt-7" />
+          <p className="mt-5">
+            No game at hand?{" "}
+            <Link href="/studio" className="underline decoration-line-strong underline-offset-4 hover:decoration-emerald">
+              Set up a position
+            </Link>{" "}
+            and play or analyze it.
+          </p>
           <LastReview />
         </div>
         <TryPosition />

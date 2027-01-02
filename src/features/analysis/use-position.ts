@@ -7,7 +7,7 @@ export type SideLine = { fromPly: number; moves: string[]; index: number };
  * What the person just did, which decides what is heard and whether the badge makes an entrance. A new object for every action,
  * so a rerender, a resize or an engine result never looks like one. `quick` is a held key: the board keeps up and nothing plays.
  */
-export type Action = { kind: "none" | "forward" | "back" | "start" | "line" | "quick" | "replay"; landed?: boolean };
+export type Action = { kind: "none" | "forward" | "back" | "start" | "line" | "quick" | "replay" | "end"; landed?: boolean };
 /** `cue` counts the entrances. `playing` lasts until the person does anything else. */
 type State = { ply: number; line: SideLine | null; cue: number; action: Action; playing?: boolean };
 

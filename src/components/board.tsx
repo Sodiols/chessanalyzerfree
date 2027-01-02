@@ -1,5 +1,5 @@
 "use client";
-import { Chess, type PieceSymbol, type Square } from "chess.js";
+import { Chess, type Square } from "chess.js";
 import dynamic from "next/dynamic";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react";
 import { PIECE_NAME } from "@/domain/tactics";
@@ -9,24 +9,14 @@ import { useMedia } from "@/lib/use-media";
 import { BoardBadge, type Badge } from "./board-badge";
 import { PIECE_MS } from "./flight";
 import { GLIDE, glides, type Glide } from "./glide";
+import { namedPieces } from "./pieces";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 
 const Chessboard = dynamic(
   () =>
     import("react-chessboard").then(({ Chessboard: Base, defaultPieces }) => {
-      // The library renders each piece as an unnamed button, so the name goes inside it.
-      const pieces: typeof defaultPieces = Object.fromEntries(
-        Object.entries(defaultPieces).map(([key, draw]) => [
-          key,
-          (props) => (
-            <>
-              <span className="sr-only">{`${key[0] === "w" ? "White" : "Black"} ${PIECE_NAME[key[1].toLowerCase() as PieceSymbol]}`}</span>
-              {draw(props)}
-            </>
-          ),
-        ]),
-      );
+      const pieces = namedPieces(defaultPieces);
       return function NamedBoard({ options }: ComponentProps<typeof Base>) {
         return <Base options={{ ...options, pieces }} />;
       };
@@ -37,14 +27,16 @@ const Chessboard = dynamic(
   },
 );
 
-export type BoardArrow = { from: string; to: string; tone: "best" | "played" };
-const ARROW = { best: "#2f9e74", played: "#d9863f" };
+export type BoardArrow = { from: string; to: string; tone: "best" | "played" | "other" };
+const ARROW = { best: "#2f9e74", played: "#d9863f", other: "#8fa39a" };
 
 type Props = {
   fen: string;
   orientation: Side;
   lastMove?: string;
   arrows?: BoardArrow[];
+  /** A square to look at, such as the piece a hint is about. */
+  highlight?: string;
   /** Omit for a board that only displays. */
   onMove?: (uci: string, /** The piece was let go on its square, so nothing is left to animate. */ dropped: boolean) => void;
   label?: string;
@@ -52,11 +44,12 @@ type Props = {
   badge?: Badge;
 };
 
-const selected: CSSProperties = { boxShadow: "inset 0 0 0 4px #1f7a58" };
+export const selected: CSSProperties = { boxShadow: "inset 0 0 0 4px #1f7a58" };
 const target: CSSProperties = { backgroundImage: "radial-gradient(circle, rgb(20 60 45 / 0.6) 20%, transparent 22%)" };
 const moved: CSSProperties = { backgroundColor: "rgb(79 181 140 / 0.5)" };
+const noticed: CSSProperties = { boxShadow: "inset 0 0 0 4px #dcb44e" };
 
-export function Board({ fen, orientation, lastMove, arrows = [], onMove, label, badge }: Props) {
+export function Board({ fen, orientation, lastMove, arrows = [], highlight, onMove, label, badge }: Props) {
   const still = useMedia("(prefers-reduced-motion: reduce)");
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [picked, setPicked] = useState<{ fen: string; square: string } | null>(null);
@@ -123,6 +116,7 @@ export function Board({ fen, orientation, lastMove, arrows = [], onMove, label, 
 
   const styles: Record<string, CSSProperties> = {};
   if (lastMove) for (const s of [lastMove.slice(0, 2), lastMove.slice(2, 4)]) styles[s] = moved;
+  if (highlight) styles[highlight] = { ...styles[highlight], ...noticed };
   if (from) styles[from] = { ...styles[from], ...selected };
   for (const m of targets) styles[m.to] = { ...styles[m.to], ...target };
 
