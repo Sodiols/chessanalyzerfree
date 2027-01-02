@@ -145,12 +145,20 @@ export const resigned = (side: Side): Ending => ({ result: side === "w" ? "0-1" 
  * One line of the tree in the shape the analysis and the reports read. It is never stored with imported games. Plies count from the
  * position play began from.
  */
-export function lineGame(tree: GameTree, tip: number): Game {
-  const startFen = originFen(tree);
+export const lineGame = (tree: GameTree, tip: number): Game => gameFrom(originFen(tree), pathTo(tree, tip).map((id) => node(tree, id)!));
+
+/** The same line with the moves before it. The engine then sees every repetition, and finds what was searched for the original game. */
+export function wholeGame(tree: GameTree, tip: number): Game {
+  const chess = new Chess(tree.startFen);
+  const before = tree.before.map((uci) => ({ uci, san: chess.move(uciToMove(uci)).san }));
+  return gameFrom(tree.startFen, [...before, ...pathTo(tree, tip).map((id) => node(tree, id)!)]);
+}
+
+/** A game record around a list of moves. */
+export function gameFrom(startFen: string, line: { uci: string; san: string }[]): Game {
   let side = turnOf(startFen);
   let number = Number(startFen.split(" ")[5]);
-  const moves = pathTo(tree, tip).map((id, i): GameMove => {
-    const { uci, san } = node(tree, id)!;
+  const moves = line.map(({ uci, san }, i): GameMove => {
     const move: GameMove = { ply: i + 1, side, moveNumber: number, san, uci, ...(uci[4] && { promotion: uci[4] as GameMove["promotion"] }) };
     if (side === "b") number++;
     side = opposite(side);

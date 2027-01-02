@@ -38,6 +38,7 @@ Browser tests need `npx playwright install` once.
 - `src/domain`: chess, scoring and explanations. No React, no network.
 - `src/features`: imports, analysis, openings, statistics, training, reports, accounts, storage and the studio.
 - `src/features/studio`: the board editor, its checks, games from any position, and saved positions.
+- `src/features/continue`: games that go on from a moment of an imported one, the comparison of both, and challenges.
 - `src/features/analysis/labels.tsx`: how each move quality looks and moves. `src/components/flight.ts`: the Brilliant entrance.
 - `src/features/sound`: what is heard and when. `npm run sounds:build` and `npm run brand:build` rewrite the sound and logo files.
 - `src/app`: pages and API routes.

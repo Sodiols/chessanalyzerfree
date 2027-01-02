@@ -29,6 +29,10 @@ export function Reveal({ game, ply, assessment, fen, solution, action }: { game:
       )}
       <div className="flex flex-wrap gap-2 pt-2">
         {action}
+        {/* The exercise ends after the answer. This plays the whole game on from the same position. */}
+        <Button asChild>
+          <Link href={`/analyzer?game=${encodeURIComponent(game.id)}&ply=${ply}&side=${move.side}&play=retry`}>Play it out</Link>
+        </Button>
         <Button asChild>
           <Link href={`/analyzer?game=${encodeURIComponent(game.id)}&ply=${ply}`}>See it in the game</Link>
         </Button>

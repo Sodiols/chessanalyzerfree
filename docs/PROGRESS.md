@@ -19,6 +19,7 @@ Last updated 2027-01-02. Evidence is from this machine (Windows 11, Node 24) unl
 | One automatic analysis | Done | Starts when a game is opened, at depth 16, on up to six engines. 125 half-moves in 20 to 24 s, before 91 s. |
 | Chess.com verification | Done, not seen with a changed profile | A code in the public profile. Unit, database and browser tests, and live requests for an existing and a missing player. |
 | Position Studio | Done, not checked on a real phone | `/studio`. 51 unit and database tests and 26 browser tests, one of them from an empty board to a won, saved, reloaded and analyzed game in three browsers. Fits from 320 to 1920 px and on a phone held sideways. Pictures and a recording in `docs/studio`. |
+| Continue from a position | Done, not checked on a real phone | `/continue`. 13 unit tests and 16 browser tests, one of them with a real Lichess game of 125 half-moves, from an engine-confirmed blunder to the comparison and back, with the stored original unchanged. Pictures and a recording in `docs/continue`. |
 | M09 Release readiness | Local part done | CSP with real workers, secret check, clean install and build. Nothing is deployed. |
 | M10 CI and real Supabase | Done in CI | See below. |
 
@@ -38,6 +39,17 @@ First CI run (52778341911, commit 5c29e8d): `checks` and `browser` passed, 36 br
 - History scan: no credentials, keys, environment files or local paths in any commit. Commits show the author's Git email address, which is public in this repository.
 - Actions moved off the deprecated Node 20 runtime. The Supabase CLI is pinned to 3.8.0.
 
+## Continue from a position, 2027-01-02
+
+Last full run with both new features, on this machine:
+
+- `npm run lint`, `npm run typecheck`, `npm run build`, `npm run check:secrets`: clean.
+- `npm test`: 265 passed (26 files).
+- `npm run test:e2e`: 112 passed, 1 skipped as before. Chromium 93 with four workers, then Firefox and WebKit together 19 with two. Run one group after the other: with all three at once the Firefox engine tests can run out of time.
+- `npm run test:cloud`: 6 passed against the stand-in.
+- One older test file changed: `engine.spec.ts` now matches the button "Continue" exactly, because "Continue from here" contains the same word.
+- Not run: `test:stack` and the restore rehearsal (no Docker here), and CI. Neither feature changes a migration or anything on a server.
+
 ## Position Studio, 2027-01-02
 
 - `npm run lint`, `npm run typecheck`, `npm run build`, `npm run check:secrets`: clean.
@@ -52,6 +64,8 @@ Limits:
 - The check covers the rules for playing on. It does not prove that a game could have led to the position.
 - The seven levels are in order of strength, but nobody has measured them against people, so no ratings are shown. Beginner can still be too strong for someone who has just learned the moves.
 - Moves are judged against the line on the board. A long game with many variations is analyzed one line at a time.
+- A continued game is kept in this browser only. Deleting one also removes its try from the challenge count.
+- Beating the computer at a level is no measure of the original opponent, and the result says so.
 - The Supabase version of the library is written and tested against a stand-in and PGlite, and is not connected.
 
 ## Last full run

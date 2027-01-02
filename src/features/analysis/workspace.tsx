@@ -1,8 +1,8 @@
 "use client";
-import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown, FileText, FolderOpen, Grid2x2, Pause, Play } from "lucide-react";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ArrowUpDown, FileText, FolderOpen, Grid2x2, Pause, Play, Swords } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Board, MoveInput, type BoardArrow } from "@/components/board";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -10,7 +10,11 @@ import { Select } from "@/components/ui/form";
 import { Notice, Progress } from "@/components/ui/state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { opposite, type Game, type Side } from "@/domain/game";
-import { isCritical, isError } from "@/domain/scoring";
+import { describePosition } from "@/domain/evaluation";
+import { isCritical, isError, type Assessment } from "@/domain/scoring";
+import { branchBefore, branchHere, canContinue, type Branch } from "@/features/continue/record";
+import type { Kind } from "@/features/continue/challenges";
+import { ContinueDialog } from "@/features/continue/setup-dialog";
 import { ImportPanel } from "@/features/imports/import-panel";
 import { loadBook, type Opening } from "@/features/openings/book";
 import { MuteButton } from "@/features/sound/mute-button";
@@ -30,10 +34,17 @@ import { useBoardKeys, usePosition, type Position } from "./use-position";
 
 const EvalGraph = dynamic(() => import("./eval-graph"), { ssr: false, loading: () => <div className="h-31" /> });
 
+/** What the address asks for: where the analyzer was left, or a game to play on from. */
+export type Opened = { ply?: number; side?: Side; tab?: string; scroll?: number; play?: "here" | "retry"; challenge?: Kind };
+const TABS = { wide: ["moves", "moments"], narrow: ["moves", "insight", "graph", "game"] };
+type Start = { kind: Branch["kind"]; /** The move to replace. */ ply?: number; challenge?: Kind };
+
 /** Mounted once per game (keyed by ID), so switching games cancels work and starts clean. */
-export function Workspace({ game, store, initialPly, initialSide }: { game: Game; store: LocalStore; initialPly?: number; initialSide?: Side }) {
-  const position = usePosition(game, initialPly);
-  const [orientation, setOrientation] = useState<Side>(initialSide ?? game.playerSide ?? "w");
+export function Workspace({ game, store, opened = {} }: { game: Game; store: LocalStore; opened?: Opened }) {
+  const position = usePosition(game, opened.ply);
+  const [orientation, setOrientation] = useState<Side>(opened.side ?? game.playerSide ?? "w");
+  const [tab, setTab] = useState(opened.tab ?? "moves");
+  const [starting, setStarting] = useState<Start | null>(opened.play ? { kind: opened.play, ply: opened.ply, challenge: opened.challenge } : null);
   const [importing, setImporting] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const getEngine = useEngine();
@@ -54,7 +65,20 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
     };
   }, [position.mainFens]);
 
-  const { ply, line } = position;
+  // Back to where the page was scrolled before a game was played on from here.
+  const scroll = useRef(opened.scroll ?? 0);
+  useLayoutEffect(() => {
+    if (scroll.current) window.scrollTo({ top: scroll.current });
+    scroll.current = 0;
+  }, []);
+
+  const { ply, line, history } = position;
+  const playable = useMemo(() => canContinue(game, history), [game, history]);
+  const retry = (at: number) => setStarting({ kind: "retry", ply: at });
+  const here = (at?: number) => {
+    if (at !== undefined) position.go(at);
+    setStarting({ kind: "here" });
+  };
   // New results replace older ones position by position, so nothing on screen empties while the analysis runs.
   const fresh = run?.progress?.evals;
   const evals = fresh ? fresh.map((e, i) => e ?? analysis?.evals[i]) : (analysis?.evals ?? []);
@@ -107,33 +131,38 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
         </div>
       </div>
       {player(orientation)}
-      <Controls position={position} flip={flip} />
+      <Controls position={position} flip={flip} onContinue={playable ? () => here() : undefined} />
     </div>
   );
 
   const at = line ? line.fromPly : ply;
-  const moves = <MoveList game={game} analysis={analysis} ply={at} onSelect={position.go} className={wide ? "min-h-0 flex-1" : "h-96"} />;
+  const moves = <MoveList game={game} analysis={analysis} ply={at} onSelect={position.go} onContinue={here} onRetry={retry} className={wide ? "min-h-0 flex-1" : "h-96"} />;
   const graph = evals.some(Boolean) && <EvalGraph game={game} evals={evals} assessments={run ? [] : (analysis?.assessments ?? [])} ply={at} onSelect={position.go} />;
   const verdict = <Verdict game={game} analysis={analysis} position={position} running={!!run} />;
   const why = (
     <div className="space-y-4">
-      <MoveInsight game={game} analysis={analysis} position={position} />
+      <MoveInsight game={game} analysis={analysis} position={position} onRetry={() => retry(ply)} />
       <NextMove game={game} evaluated={value} position={position} getEngine={getEngine} busy={!!run} />
       <MoveInput fen={position.fen} onMove={position.play} />
       {/* A copy of what is on the board now, side lines included. The game and its analysis stay as they are. */}
-      <Button size="sm" asChild>
-        <Link href={`/studio?fen=${encodeURIComponent(position.fen)}&side=${orientation}`}>
-          <Grid2x2 aria-hidden /> Open in Position Studio
-        </Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={!playable} title={playable ? undefined : "The game is over here by the rules of chess"} onClick={() => here()}>
+          <Swords aria-hidden /> Continue from here
+        </Button>
+        <Button size="sm" asChild>
+          <Link href={`/studio?fen=${encodeURIComponent(position.fen)}&side=${orientation}`}>
+            <Grid2x2 aria-hidden /> Open in Position Studio
+          </Link>
+        </Button>
+      </div>
     </div>
   );
-  const moments = analysis ? <Moments game={game} assessments={analysis.assessments} fens={position.mainFens} ply={at} onSelect={position.go} /> : <p className="p-3 text-soft">{run ? "Critical moments appear here when the analysis is finished." : "Critical moments appear here after the analysis."}</p>;
+  const moments = analysis ? <Moments game={game} assessments={analysis.assessments} fens={position.mainFens} ply={at} onSelect={position.go} onContinue={here} onRetry={retry} /> : <p className="p-3 text-soft">{run ? "Critical moments appear here when the analysis is finished." : "Critical moments appear here after the analysis."}</p>;
   // On a phone the analysis status leaves the main column once there is nothing left to run.
   const settled = done && !run;
   // The first analysis of a game stands in front until it is finished, or until the person wants the board now.
-  const waiting = !skipped && !!run && !analysis;
-  const details = <Details game={game} store={store} opening={opening} state={state} controls={!waiting && (wide || settled)} onOpen={() => setImporting(true)} />;
+  const waiting = !skipped && !!run && !analysis && !starting;
+  const details = <Details game={game} store={store} opening={opening} state={state} controls={!waiting && (wide || settled)} onRetry={retry} onOpen={() => setImporting(true)} />;
 
   return (
     <>
@@ -153,7 +182,7 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
                 {why}
               </div>
             </div>
-            <Tabs defaultValue="moves" className="flex min-h-0 flex-1 basis-1/2 flex-col rounded-md bg-panel">
+            <Tabs value={TABS.wide.includes(tab) ? tab : "moves"} onValueChange={setTab} className="flex min-h-0 flex-1 basis-1/2 flex-col rounded-md bg-panel">
               <TabsList aria-label="Move views" className="px-1">
                 <TabsTrigger value="moves">Moves</TabsTrigger>
                 <TabsTrigger value="moments">Moments</TabsTrigger>
@@ -173,7 +202,7 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
           {board}
           {verdict}
           {!settled && !waiting && <AnalysisControls state={state} />}
-          <Tabs defaultValue="moves">
+          <Tabs value={TABS.narrow.includes(tab) ? tab : "moves"} onValueChange={setTab}>
             <TabsList aria-label="Analysis views">
               <TabsTrigger value="moves">Moves</TabsTrigger>
               <TabsTrigger value="insight">Insight</TabsTrigger>
@@ -204,10 +233,51 @@ export function Workspace({ game, store, initialPly, initialSide }: { game: Game
           Quick analyze
         </Button>
       </Dialog>
+      {starting && (
+        <StartFrom
+          key={`${starting.kind}${starting.ply}`}
+          start={starting}
+          game={game}
+          state={state}
+          position={position}
+          back={{ ply, side: orientation, tab, scroll: typeof window === "undefined" ? 0 : window.scrollY }}
+          store={store}
+          onClose={() => {
+            setStarting(null);
+            // A reload should not ask again.
+            if (opened.play) window.history.replaceState(null, "", `/analyzer?game=${encodeURIComponent(game.id)}&ply=${ply}&side=${orientation}`);
+          }}
+        />
+      )}
       <Dialog open={importing} onOpenChange={setImporting} title="Open another game" className="max-w-2xl">
         <ImportPanel onDone={() => setImporting(false)} />
       </Dialog>
     </>
+  );
+}
+
+/** Turns "here" and "this move" into an exact position. Nothing in the game or its analysis changes. */
+function StartFrom({ start, game, state, position, back, store, onClose }: { start: Start; game: Game; state: AnalysisState; position: Position; back: { ply: number; side: Side; tab: string; scroll: number }; store: LocalStore; onClose: () => void }) {
+  const { analysis, outdated } = state;
+  const { ply, line, history } = position;
+  const replaced = start.kind === "retry" ? game.moves[(start.ply ?? 0) - 1] : undefined;
+  if (start.kind === "retry" && !replaced) return null;
+  const labelOf = (at: number) => (outdated ? undefined : labelAt(game, analysis, at));
+  const branch = replaced ? branchBefore(game, replaced.ply, labelOf(replaced.ply)) : branchHere(game, line ? line.fromPly : ply, history);
+  if (!canContinue(game, branch.before)) return null;
+  const value = line && !replaced ? undefined : evalAt(analysis, branch.ply);
+  const last = !replaced && !line ? game.moves[ply - 1] : undefined;
+  return (
+    <ContinueDialog
+      game={game}
+      branch={branch}
+      after={last && { san: last.san, label: labelOf(ply) }}
+      evaluation={value && `${describePosition(value)}.`}
+      challenge={start.challenge && replaced ? { id: `${game.id}#${replaced.ply}`, kind: start.challenge } : undefined}
+      back={back}
+      store={store}
+      onClose={onClose}
+    />
   );
 }
 
@@ -217,7 +287,7 @@ function clock(seconds: number): string {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
 }
 
-function Controls({ position, flip }: { position: Position; flip: () => void }) {
+function Controls({ position, flip, onContinue }: { position: Position; flip: () => void; /** Absent where the game is over by rule. */ onContinue?: () => void }) {
   const items: [string, ReactNode, () => void, string?][] = [
     ["First position", <ChevronFirst key="i" />, () => position.edge(false), "Home"],
     ["Previous move", <ChevronLeft key="i" />, () => position.step(-1), "Left arrow"],
@@ -227,13 +297,16 @@ function Controls({ position, flip }: { position: Position; flip: () => void }) 
     ["Flip board", <ArrowUpDown key="i" />, flip, "F"],
   ];
   return (
-    <div role="group" aria-label="Replay" className="mt-1 grid grid-cols-7 gap-1.5">
+    <div role="group" aria-label="Replay" className="mt-1 grid grid-cols-8 gap-1.5">
       {items.map(([label, icon, action, key]) => (
         <Button key={label} aria-label={label} title={key ? `${label} (${key})` : label} onClick={action} disabled={label === "Play the game" && !!position.line} className="w-full px-0">
           {icon}
         </Button>
       ))}
       <MuteButton className="w-full px-0" />
+      <Button aria-label="Continue from here" title={onContinue ? "Continue from here: play on from this position" : "The game is over here"} disabled={!onContinue} onClick={onContinue} className="w-full px-0">
+        <Swords />
+      </Button>
     </div>
   );
 }
@@ -306,7 +379,11 @@ function AnalysisControls({ state }: { state: AnalysisState }) {
   );
 }
 
-function Details({ game, store, opening, state, controls, onOpen }: { game: Game; store: LocalStore; opening: Opening | null; state: AnalysisState; controls: boolean; onOpen: () => void }) {
+const number = (m: Game["moves"][number]) => `${m.moveNumber}${m.side === "w" ? "." : "..."} ${m.san}`;
+const costliest = (assessments: Assessment[], side: Side) => assessments.filter((a) => a.side === side && (a.label === "mistake" || a.label === "blunder")).sort((a, b) => b.loss! - a.loss!)[0];
+
+function Details({ game, store, opening, state, controls, onOpen, onRetry }: { game: Game; store: LocalStore; opening: Opening | null; state: AnalysisState; controls: boolean; onOpen: () => void; onRetry: (ply: number) => void }) {
+  const worst = game.playerSide && !state.outdated ? costliest(state.analysis?.assessments ?? [], game.playerSide) : undefined;
   const facts: [string, ReactNode][] = [
     ["Result", `${game.result === "*" ? "Not recorded" : game.result}${game.termination ? `, ${game.termination}` : ""}`],
     ["Played", formatDate(game.playedAt)],
@@ -318,6 +395,14 @@ function Details({ game, store, opening, state, controls, onOpen }: { game: Game
     <div className="space-y-5">
       {controls && <AnalysisControls state={state} />}
       {state.analysis && <Summary game={game} assessments={state.analysis.assessments} />}
+      {worst && (
+        <div>
+          <p className="text-sm text-soft">Your costliest move was {number(game.moves[worst.ply - 1])}.</p>
+          <Button size="sm" className="mt-1.5" onClick={() => onRetry(worst.ply)}>
+            <Swords aria-hidden /> Try a different move
+          </Button>
+        </div>
+      )}
       <dl className="space-y-2 text-sm">
         {facts.map(([term, value]) => (
           <div key={term}>

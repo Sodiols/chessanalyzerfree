@@ -9,7 +9,7 @@ import { helperCount, type GetEngine } from "@/features/analysis/use-game-analys
 import { loadBook } from "@/features/openings/book";
 import { evalCache, type LocalStore } from "@/features/storage/store";
 import { messageOf } from "@/lib/utils";
-import { lineGame, movesTo, pathTo, tipOf, type GameTree } from "../gameplay/tree";
+import { movesTo, pathTo, tipOf, wholeGame, type GameTree } from "../gameplay/tree";
 import type { Play } from "../gameplay/use-play";
 
 /** What the analysis found out about one move, and the position after it. */
@@ -46,7 +46,8 @@ export function useFeedback({ play, on, store, getEngine }: { play: Play; on: bo
   useEffect(() => {
     if (!on || !store || !fresh) return;
     const own = new AbortController();
-    const game = lineGame(tree, end);
+    const game = wholeGame(tree, end);
+    const known = tree.before.length;
     let helpers: ChessEngine[] = [];
     void (async () => {
       try {
@@ -61,9 +62,9 @@ export function useFeedback({ play, on, store, getEngine }: { play: Play; on: bo
         const fens = positionsOf(game.startFen, game.moves);
         setFound((f) => {
           const next = new Map(f.root === root ? f.marks : []);
-          for (const a of result.assessments) next.set(game.moves.slice(0, a.ply).map((m) => m.uci).join(" "), { assessment: a, fenBefore: fens[a.ply - 1], value: evalAt(result, a.ply) });
+          for (const a of result.assessments) if (a.ply > known) next.set(game.moves.slice(known, a.ply).map((m) => m.uci).join(" "), { assessment: a, fenBefore: fens[a.ply - 1], value: evalAt(result, a.ply) });
           const arrived = !f.marks.has(looking.current) && next.has(looking.current);
-          return { root, marks: next, start: evalAt(result, 0), cue: f.cue + (arrived ? 1 : 0) };
+          return { root, marks: next, start: evalAt(result, known), cue: f.cue + (arrived ? 1 : 0) };
         });
         setError("");
       } catch (e) {
